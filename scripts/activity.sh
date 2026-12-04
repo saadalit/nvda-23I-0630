@@ -2,10 +2,14 @@
 set -euo pipefail
 export PATH="$HOME/.local/bin:$PATH"
 cd "$(dirname "$0")/.."
+compose=(docker compose -f docker-compose.yml)
+if [ -s secrets/slack_webhook ]; then
+  compose+=(-f compose.slack.yml)
+fi
 case "${1:-help}" in
-  up) docker compose up -d ;;
-  stop) docker compose stop ;;
-  status) docker compose ps ;;
+  up) "${compose[@]}" up -d ;;
+  stop) "${compose[@]}" stop ;;
+  status) "${compose[@]}" ps ;;
   airflow-up) docker compose -f compose.airflow.yml up -d ;;
   airflow-stop) docker compose -f compose.airflow.yml stop ;;
   jupyter) exec "$HOME/.venvs/mlops-activity/bin/jupyter" lab --ip=127.0.0.1 --no-browser ;;

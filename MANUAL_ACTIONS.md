@@ -17,8 +17,8 @@ Check project billing/credit balance and plan in AWS Settings. The user requires
 1. Create a workspace or obtain app-install permission.
 2. Create `#mlops-alerts`.
 3. At https://api.slack.com/apps create an app, enable Incoming Webhooks, and authorize that channel.
-4. Put only the webhook URL in `secrets/slack_webhook`, with a newline. Keep it ignored by Git.
-5. Sync the runtime, then run `bash scripts/activity.sh slack-up`.
+4. In PowerShell in the project directory, run `powershell -ExecutionPolicy Bypass -File .\Set-SlackWebhook.ps1` and paste the URL at the hidden-input prompt. It saves the ignored file, syncs the runtime and enables Alertmanager's Slack receiver.
+5. Normal startup now preserves Slack automatically. If saving the URL manually instead, put only the URL in `secrets/slack_webhook`, sync the runtime, then run `bash scripts/activity.sh slack-up`.
 6. Request a labeled delivery test. No external notifications are sent automatically during preparation.
 
 ## 3. GitHub

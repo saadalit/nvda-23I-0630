@@ -57,6 +57,8 @@ Alert rules use 30 seconds of persistence, accuracy threshold 0.8, and delay thr
 
 Slack is disabled by default. Follow MANUAL_ACTIONS.md, then run `bash scripts/activity.sh slack-up`. Never commit the webhook.
 
+From PowerShell, `powershell -ExecutionPolicy Bypass -File .\Set-SlackWebhook.ps1` prompts for the URL with hidden input, stores it in the ignored secret file, syncs the runtime, and enables the receiver. Subsequent normal startup preserves Slack whenever the saved webhook exists. The helper does not send a test message.
+
 ## Reproduce and verify
 
 `bash scripts/bootstrap.sh` installs prerequisites and tools, resolves/installs Python packages, generates local secrets, builds MLflow, and starts the core stack. For an already prepared environment use the existing locks with `uv pip sync --python ~/.venvs/mlops-activity/bin/python requirements.lock`; do not rerun resolution immediately before the activity.
