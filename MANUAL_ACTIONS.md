@@ -14,6 +14,8 @@ Check project billing/credit balance and plan in AWS Settings. The user requires
 
 ## 2. Slack workspace and webhook
 
+**Completed December 4:** webhook configured and Alertmanager delivery verified for both FIRING and RESOLVED notifications. Two Slack requests completed with zero failures. The instructions below are retained for recreating the integration.
+
 1. Create a workspace or obtain app-install permission.
 2. Create `#mlops-alerts`.
 3. At https://api.slack.com/apps create an app, enable Incoming Webhooks, and authorize that channel.

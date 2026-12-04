@@ -12,6 +12,7 @@
 | Drift tooling | PASS | Synthetic Evidently report generated; pandas compatibility pinned |
 | Prometheus/Alertmanager | PASS | Eight rules validated; rule firing/recovery unit test passes |
 | Exporter integration | PASS | Temporary metrics fixture scraped; low-accuracy alert fired and cleared |
+| Slack delivery | PASS | Labeled MLOpsSlackDeliveryTest firing and resolved notifications accepted; two completed Slack requests, zero failed requests |
 | Grafana | PASS | Admin authentication, provisioned dashboard and Prometheus datasource health verified after restart |
 | Windows browser access | PASS | Windows HTTP requests reach Grafana, MLflow, Prometheus and Alertmanager |
 | Airflow | PASS | Healthy PostgreSQL/API, admin token obtained, authenticated DAG listing, disposable DAG completed successfully |
@@ -30,7 +31,7 @@ The core stack is running at localhost ports 3000, 5000, 9090 and 9093. Airflow 
 
 ## Remaining external actions and limits
 
-- **Slack — BLOCKED:** no workspace webhook supplied. Receiver template is ready; external delivery and recovery notifications remain untested. No Slack message was sent.
+- **Slack — COMPLETE:** webhook configured in ignored local files; firing and resolved delivery verified December 4. Evidence is in ignored `reports/slack-delivery-test.json`. Test alert resolved.
 - **Codex MCP runtime — RESTART REQUIRED:** configuration, credentials and skill catalog are verified; restart Codex to load the new MCP connection. The optional automatic-update hook remains untrusted.
 - **AWS deployment — NOT RUN:** zero out-of-pocket spending is required. No billable resources were launched. EC2 permissions, public inference and cloud teardown are untested; Terraform is preparation-only with its credit gate false.
 - **Hosted CI — NOT RUN:** workflows are manual. Verify included Actions allowance before running them; publishing/deployment additionally require the activity application.
