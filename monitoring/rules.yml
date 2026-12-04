@@ -1,0 +1,35 @@
+groups:
+  - name: activity
+    rules:
+      - alert: ModelDown
+        expr: up{job="model"} == 0
+        for: 30s
+        annotations: {summary: 'Model exporter unreachable'}
+      - alert: DataLakeUnavailable
+        expr: datalake_unavailable == 1
+        for: 30s
+        annotations: {summary: 'Data lake unavailable'}
+      - alert: FeatureAdded
+        expr: feature_added > 0
+        for: 30s
+        annotations: {summary: 'Feature added'}
+      - alert: FeatureRemoved
+        expr: feature_removed > 0
+        for: 30s
+        annotations: {summary: 'Feature removed'}
+      - alert: DistributionChange
+        expr: distribution_drift_detected > 0
+        for: 30s
+        annotations: {summary: 'Distribution changed'}
+      - alert: FeatureDistributionDrift
+        expr: feature_distribution_drift_detected > 0
+        for: 30s
+        annotations: {summary: 'Feature distribution drift; optional exporter metric'}
+      - alert: ResponseDelay
+        expr: response_delay_seconds > 2
+        for: 30s
+        annotations: {summary: 'Response delay exceeds 2 seconds'}
+      - alert: LowAccuracy
+        expr: model_accuracy < 0.8
+        for: 30s
+        annotations: {summary: 'Accuracy below 0.8; application must handle retraining'}

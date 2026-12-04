@@ -1,0 +1,5 @@
+{
+  "python.defaultInterpreterPath": "/home/saadalit/.venvs/mlops-activity/bin/python",
+  "files.eol": "\n",
+  "python.terminal.activateEnvironment": true
+}

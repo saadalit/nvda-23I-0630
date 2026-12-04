@@ -1,0 +1,16 @@
+rule_files: [/etc/prometheus/rules.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: model_accuracy
+        values: '0.9 0.7 0.7 0.7 0.9 0.9'
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: LowAccuracy
+        exp_alerts:
+          - exp_labels: {}
+            exp_annotations: {summary: 'Accuracy below 0.8; application must handle retraining'}
+      - eval_time: 75s
+        alertname: LowAccuracy
+        exp_alerts: []

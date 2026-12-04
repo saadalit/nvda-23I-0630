@@ -1,0 +1,11 @@
+name: mlops-activity-cloud
+services:
+  model:
+    image: ${MODEL_IMAGE:?Set a real model image tag or digest}
+    ports: ['80:8000']
+    restart: unless-stopped
+    volumes: ['models:/models']
+    environment:
+      MODEL_DIR: /models
+volumes:
+  models:

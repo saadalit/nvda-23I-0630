@@ -1,0 +1,31 @@
+name: Deploy activity application (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: 'Previously published image tag or digest'
+        required: true
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: activity-aws
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy configured image
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          MODEL_IMAGE: ${{ inputs.image }}
+        run: |
+          set -euo pipefail
+          test -n "$SSH_KEY" && test -n "$KNOWN_HOSTS" && test -n "$EC2_HOST"
+          [[ "$MODEL_IMAGE" =~ ^ghcr.io/[a-z0-9._/-]+(:[a-zA-Z0-9._-]+|@sha256:[a-f0-9]{64})$ ]]
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/activity
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/activity ~/.ssh/known_hosts
+          scp -i ~/.ssh/activity aws/compose.deploy.yml "ubuntu@$EC2_HOST:/opt/mlops-activity/compose.yml"
+          ssh -i ~/.ssh/activity "ubuntu@$EC2_HOST" "cd /opt/mlops-activity && MODEL_IMAGE='$MODEL_IMAGE' docker compose pull && MODEL_IMAGE='$MODEL_IMAGE' docker compose up -d"

@@ -1,0 +1,10 @@
+version: '3.8'
+services:
+  smoke:
+    image: python:3.12.12-slim
+    command: ['python', '-m', 'http.server', '80']
+    ports: ['18081:80']
+    deploy:
+      replicas: 2
+      resources:
+        limits: {cpus: '0.25', memory: 64M}

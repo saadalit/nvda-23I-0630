@@ -1,0 +1,9 @@
+.git
+.env
+secrets
+reports
+airflow/config
+aws/.terraform
+*.tfstate*
+*.tfvars
+**/__pycache__

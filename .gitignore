@@ -1,0 +1,12 @@
+.env
+secrets/
+airflow/config/passwords.json
+.venv*/
+.cache/
+reports/
+*.tfstate*
+.terraform/
+*.tfvars
+!terraform.tfvars.example
+__pycache__/
+*.pem

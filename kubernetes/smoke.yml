@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Namespace
+metadata: {name: mlops-smoke}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: example, namespace: mlops-smoke}
+data: {purpose: infrastructure-check}
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: example, namespace: mlops-smoke}
+type: Opaque
+stringData: {example: disposable-non-sensitive-value}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: smoke, namespace: mlops-smoke}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: smoke}}
+  template:
+    metadata: {labels: {app: smoke}}
+    spec:
+      containers:
+        - name: web
+          image: python:3.12.12-slim
+          command: ['python', '-m', 'http.server', '80']
+          ports: [{containerPort: 80}]
+          readinessProbe: {httpGet: {path: /, port: 80}}
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: smoke, namespace: mlops-smoke}
+spec:
+  selector: {app: smoke}
+  ports: [{port: 80, targetPort: 80}]

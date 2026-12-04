@@ -1,0 +1,13 @@
+name: Validate preparation
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/configure.py
+      - run: docker compose config --quiet && docker compose -f compose.airflow.yml config --quiet
+      - run: docker run --rm --entrypoint promtool -v "$PWD/monitoring:/etc/prometheus:ro" prom/prometheus:v3.5.0 check rules /etc/prometheus/rules.yml
+      - run: docker run --rm --entrypoint promtool -v "$PWD/monitoring:/etc/prometheus:ro" prom/prometheus:v3.5.0 test rules /etc/prometheus/rules.test.yml
