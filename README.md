@@ -6,6 +6,8 @@ Preparation for December 5, 2026. This repository contains infrastructure and di
 
 Use Ubuntu-24.04 in Windows Terminal. Source configuration lives at `/mnt/d/FAST NUCES/7th Semester/MLOps/Project`; Linux runtime files are copied to `/home/saadalit/mlops-activity` by `scripts/sync-runtime.sh`. Edit the source, then sync while services are stopped. Never edit both copies independently.
 
+VS Code Server and Python/Jupyter/Docker/YAML extensions are installed in WSL. Open the source folder using `code .` from its WSL directory. Select interpreter `~/.venvs/mlops-activity/bin/python` and the `MLOps Activity (WSL)` notebook kernel. `scripts/install-wsl-editor.sh` can reinstall the remote extensions after a VS Code Server installation.
+
 From PowerShell in this directory:
 
 ```powershell
@@ -66,6 +68,8 @@ WSL configuration was backed up to `C:\Users\HP\.wslconfig.mlops-backup`; the en
 ## AWS
 
 Use profile `mlops-activity` and selected Region `ap-southeast-2`. The new AWS experience uses browser login and AWS Settings for project billing/team management. No static access keys are required for human login. Agent Toolkit's service uses `us-east-1` only for toolkit operations; deploy course resources in `ap-southeast-2`.
+
+Agent Toolkit installed its AWS skills and configured Codex. The latest MCP proxy 2.0.0 currently fails dependency resolution (`beartype==0.22.9` conflicts with FastMCP 4.2.0's `beartype>=0.23.0rc2`). A per-connection uv configuration at `~/.codex/aws-proxy-uv.toml` excludes that release by upload date and selects tested proxy 1.8.0 on Python 3.12. The generated command/arguments are preserved. `Configure-AwsProxyCompatibility.ps1` reapplies this fix if the toolkit rewrites its configuration. Review and remove the cutoff only after a newer proxy version passes its startup test. Restart Codex to load the connection.
 
 The user requires zero out-of-pocket spending. No cloud deployment is authorized during this setup. Terraform remains preparation-only with `credits_verified=false`; authentication and toolkit installation do not establish deployment readiness. Any future deployment requires an explicit request and confirmation that the project plan covers compute, EBS, public IPv4, transfer, and any S3 usage without payment.
 

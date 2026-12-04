@@ -17,6 +17,8 @@ Prepared December 4, 2026, for the December 5 activity.
 | AWS CLI, Windows and WSL | 2.43.2 |
 | Terraform / AWS provider | 1.17.3 / 6.75.0 |
 | GitHub CLI | 2.106.1 |
+| VS Code Server, WSL | 1.149.0; Python/Jupyter/Docker/YAML extensions installed remotely |
+| AWS MCP proxy | 1.8.0 on managed Windows Python 3.12.16; compatibility cutoff excludes broken 2.0.0 |
 
 All Python distributions are pinned in `requirements.lock`, `requirements-drift.lock`, and `requirements-mlflow.lock`. Terraform's provider checksums are in `aws/.terraform.lock.hcl`. Actual local Docker image digests and binary versions are recorded in ignored `reports/inventory.txt`.
 

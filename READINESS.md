@@ -23,6 +23,8 @@
 | Agent Toolkit | PASS | 27 skills installed, catalog returned 136 entries, Codex MCP named profile verified |
 | GitHub | PASS | Browser authentication verified; private preparation repository created; workflows kept manual |
 | Config syntax | PASS | Python, shell, JSON, YAML and PowerShell launchers checked |
+| VS Code in WSL | PASS | Linux server 1.149.0 installed; Python/Jupyter/Docker/YAML remote extensions listed successfully |
+| AWS MCP protocol | PASS | Proxy 1.8.0 initialized and discovered eight tools using the configured profile; no resource tools invoked |
 
 The core stack is running at localhost ports 3000, 5000, 9090 and 9093. Airflow and the Kubernetes node were tested and stopped to release memory; cached images and persistent storage remain ready. Earlier assignment containers/images/volumes were preserved.
 
@@ -41,4 +43,5 @@ The core stack is running at localhost ports 3000, 5000, 9090 and 9093. Airflow 
 - Docker's multi-platform image store requires `docker save --platform linux/amd64` followed by `kind load image-archive` in this setup. The Kubernetes smoke script implements this workaround.
 - Swarm routing-mesh verification uses Docker's bridge gateway from WSL. `localhost` routing to Swarm's published port did not work in mirrored networking; Compose localhost access is verified.
 - Generated credentials remain in ignored local files. GitHub CLI uses a user-restricted local credential file in WSL because no OS keyring is available there.
+- MCP proxy 2.0.0 has conflicting upstream dependency pins. The connection uses a tested 1.8.0 compatibility cutoff and managed Python 3.12; generated command/arguments remain unchanged. Reapply `Configure-AwsProxyCompatibility.ps1` after any toolkit regeneration, and retest before removing the cutoff.
 - Only disposable infrastructure checks were created. Application and activity pipeline code were intentionally left for the actual specification.
