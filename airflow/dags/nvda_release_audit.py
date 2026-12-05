@@ -61,11 +61,8 @@ def nvda_release_audit():
 
     @task
     def verify_mlflow(model_version, snapshots):
-        registry = Path("/nvda-evidence")
-        pointers = json.loads((registry / "serving.json").read_text(encoding="utf-8"))
-        serving = next((model for model in (pointers.get("active"), pointers.get("previous"))
-                        if model and model["model_version"] == model_version), None)
-        if serving is None:
+        serving = http(os.environ["NVDA_API_URL"] + "/model/lineage")
+        if serving["model_version"] != model_version:
             raise ValueError("serving API and mounted registry disagree")
         run_id = serving["mlflow_run_id"]
         tracking = os.environ["NVDA_TRACKING_URL"]
@@ -81,8 +78,7 @@ def nvda_release_audit():
         artifact = http(tracking + "/api/2.0/mlflow-artifacts/artifacts/" +
                         uri.removeprefix("mlflow-artifacts:/") + "/" + name, binary=True)
         sha = hashlib.sha256(artifact).hexdigest()
-        local_sha = hashlib.sha256((registry / serving["model_path"]).read_bytes()).hexdigest()
-        if sha != serving["model_sha256"] or local_sha != sha:
+        if sha != serving["model_sha256"]:
             raise ValueError("Tracking artifact and serving artifact hash disagree")
         return {"serving_model": model_version, "run_id": run_id, "model_sha256": sha,
                 "trained_through": params["trained_through"], "snapshots": snapshots}

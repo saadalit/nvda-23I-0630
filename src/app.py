@@ -129,6 +129,15 @@ def make_app(config=None):
         response.status_code = 200 if manifest else 503
         return {"ready": bool(manifest), "model_version": manifest["model_version"] if manifest else None}
 
+    @app.get("/model/lineage")
+    def lineage():
+        manifest, _ = app.state.registry.serving()
+        if manifest is None:
+            raise HTTPException(503, "no verified serving model")
+        fields = ("model_version", "model_sha256", "model_path", "mlflow_run_id",
+                  "trained_through", "data_sha256", "dvc_revision")
+        return {key: manifest[key] for key in fields}
+
     @app.get("/prediction/latest")
     def latest():
         value = app.state.store.latest()

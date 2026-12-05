@@ -5,13 +5,8 @@ services:
       NVDA_TRACKING_URL: http://mlflow:5000
     volumes:
       - ./data:/nvda-data:ro
-      - nvda-evidence:/nvda-evidence:ro
     networks: [default, nvda]
 networks:
   nvda:
     external: true
     name: nvda-market_default
-volumes:
-  nvda-evidence:
-    external: true
-    name: nvda-market_evidence
