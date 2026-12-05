@@ -1,0 +1,111 @@
+import json
+from datetime import datetime, timezone
+from time import time
+
+import httpx
+
+from src.model import Registry
+from src.replay import Config, Listener, envelope
+from src.store import Store
+from tests.test_data import bar
+
+
+def stamp(t):
+    return datetime.fromtimestamp(t, timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+class Replay:
+    def __init__(self):
+        self.event = {"session_id": "demo", "event_id": "evt1", "as_of": "2025-03-06",
+                      "next_session": "2025-03-07", "deadline_utc": stamp(time() + 90), "symbol": "NVDA",
+                      "mode": "REPLAY", "poll_seconds": 5, "phase": "OPEN"}
+        self.bars = [bar("2025-03-05"), bar("2025-03-06")]
+        self.predictions = {}
+        self.evidence = {}
+        self.lose_response = True
+        self.receipt = {"receipt_id": "receipt", "accepted_at": stamp(time()), "status": "ACCEPTED"}
+        self.race = False
+
+    def __call__(self, request):
+        assert request.headers["authorization"] == "Bearer mock-token"
+        if request.url.path == "/v1/session":
+            return httpx.Response(200, json=self.event)
+        if request.url.path == "/v1/bars":
+            assert request.url.params["limit"] == "750"
+            return httpx.Response(200, json={**{k: self.event[k] for k in ("session_id", "event_id", "as_of")},
+                                            "bars": self.bars, **({"event_id": "new"} if self.race else {})})
+        if request.url.path == "/v1/predictions":
+            assert request.headers["content-type"] == "application/json"
+            body = json.loads(request.content)
+            assert set(body) == {"schema_version", "roll_no", "session_id", "event_id", "symbol", "as_of",
+                                 "target_date", "status", "direction", "probability_up", "model_version",
+                                 "model_sha256", "trained_through", "data_sha256", "drift_detected", "reason_code"}
+            assert body["roll_no"] == "001"
+            if body["event_id"] in self.predictions:
+                assert self.predictions[body["event_id"]] == request.content
+                return httpx.Response(200, json=self.receipt)
+            self.predictions[body["event_id"]] = request.content
+            if self.lose_response:
+                raise httpx.ReadTimeout("lost acknowledgement")
+            return httpx.Response(201, json=self.receipt)
+        assert request.url.path == "/v1/agent-events"
+        body = json.loads(request.content)
+        assert set(body) == {"schema_version", "roll_no", "session_id", "event_id", "evidence_id", "timestamp_utc",
+                             "action", "outcome", "model_version", "details"}
+        if body["evidence_id"] in self.evidence:
+            assert self.evidence[body["evidence_id"]] == request.content
+            return httpx.Response(200, json=self.receipt)
+        self.evidence[body["evidence_id"]] = request.content
+        return httpx.Response(201, json=self.receipt)
+
+
+def listener(tmp_path, mock):
+    config = Config("001", "replay", tmp_path / "nvda.csv", tmp_path, "http://mock", "mock-token", "demo", 5, 750)
+    return Listener(config, Store(tmp_path, "001", "demo"), Registry(tmp_path), [], transport=httpx.MockTransport(mock))
+
+
+def test_restart_recovers_exact_payload_in_closed_and_evidence_after_finished(tmp_path):
+    mock = Replay()
+    first = listener(tmp_path, mock)
+    first.step()
+    assert len(mock.predictions) == 1
+    assert first.store.latest()["reason_code"] == "MODEL_UNAVAILABLE"
+    assert first.store.item("prediction", "evt1")["receipt"] is None
+    mock.event["phase"] = "CLOSED"
+    restarted = listener(tmp_path, mock)
+    restarted.step()
+    restarted.step()
+    assert restarted.store.get("last_receipt_id") == "receipt"
+    mock.event.update(phase="FINISHED", event_id=None, as_of="2025-03-07", next_session=None, deadline_utc=None)
+    mock.bars.append(bar("2025-03-07"))
+    restarted.step()
+    assert restarted.finished.is_set()
+    for item in restarted.store.pending("evidence"):
+        restarted.send(item)
+    assert any(json.loads(payload)["action"] == "DRIFT_CHECK" for payload in mock.evidence.values())
+    output = [json.loads(line) for line in (tmp_path / "predictions.jsonl").read_text().splitlines()]
+    assert [record["http_status"] for record in output] == [None, 200]
+    assert output[0]["payload"] == output[1]["payload"]
+    assert not restarted.store.pending("evidence")
+
+
+def test_snapshot_race_then_invalid_abstention(tmp_path):
+    mock = Replay()
+    mock.race = True
+    app = listener(tmp_path, mock)
+    app.step()
+    assert not mock.predictions
+    mock.race = False
+    mock.lose_response = False
+    mock.bars[-1]["close"] = None
+    app.step()
+    assert app.store.latest()["reason_code"] == "INVALID_DATA"
+    assert app.store.latest()["data_sha256"]
+    assert app.store.get("last_receipt_id") == "receipt"
+    assert len(list((tmp_path / "snapshots").glob("*.json"))) == 2
+
+
+def test_tie_probability_is_down(tmp_path):
+    mock = Replay()
+    app = listener(tmp_path, mock)
+    assert envelope(app.config, mock.event, {}, "digest", False, .5)["direction"] == "DOWN"
