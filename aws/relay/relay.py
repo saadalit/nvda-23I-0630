@@ -167,7 +167,9 @@ class Handler(BaseHTTPRequestHandler):
                 url, status = db.execute("SELECT url, status FROM target").fetchone()
             self.reply(200, can_configure=True, url=url, status=status)
             return
-        assets = {"/": ("index.html", "text/html; charset=utf-8"),
+        assets = {"/": ("inspection.html", "text/html; charset=utf-8"),
+                  "/inspection.js": ("inspection.js", "text/javascript; charset=utf-8"),
+                  "/destination-demo": ("index.html", "text/html; charset=utf-8"),
                   "/destination.js": ("destination.js", "text/javascript; charset=utf-8"),
                   "/destination.css": ("destination.css", "text/css; charset=utf-8")}
         if self.path in assets:

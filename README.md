@@ -101,8 +101,9 @@ Only the normalized NVDA CSV is on the host's encrypted private disk. The hosted
 
 ### Hosted POST destination
 
-The hosted landing page lets any visitor enter an HTTPS API URL and send
-two labeled sample POSTs from their browser. The receiver must allow the
+The hosted landing page opens directly to model readiness and API links.
+The optional `/destination-demo` page lets any visitor enter an HTTPS API URL
+and send two labeled sample POSTs from their browser. The receiver must allow the
 site origin and the JSON Content-Type header in CORS. The URL is stored in the
 visitor's browser. To change the
 shared forwarding destination, open the private settings link created by
@@ -118,7 +119,7 @@ The owner can update or pause forwarding from the same page. The course stack
 uses `aws/compose.destination.yaml` and `bash aws/deploy-course-destination.sh`
 to install the public prompt. The application inspection endpoints retain
 their HTTPS login. The pre-change gateway configuration is kept at
-`/opt/nvda-course/Caddyfile.before-public-destination`.
+`/opt/nvda-course/Caddyfile.before-direct-inspection`.
 
 The public HTTP health probe at `http://32.236.233.113:80/health` supports
 GET and HEAD without credentials and reflects the running API's health.
