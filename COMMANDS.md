@@ -1,5 +1,7 @@
 # Activity command reference
 
+This page covers the earlier preparation tools. Use the [NVDA contributor guide](CONTRIBUTING.md) for the assignment stack, dataset retrieval and current verification commands.
+
 Run in WSL from `~/mlops-activity`. Activate Python with `source ~/.venvs/mlops-activity/bin/activate`. Tools live in `~/.local/bin`; add it to PATH if necessary.
 
 | Purpose | Command |

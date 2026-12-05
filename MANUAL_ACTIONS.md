@@ -1,5 +1,7 @@
 # Actions requiring you
 
+Most steps below describe the original environment preparation. Use the [current NVDA README](README.md) for grading and deployment, and [the assessment audit](docs/assessment-audit.md) for verified status.
+
 ## 1. AWS Agent Toolkit and project login
 
 Profile: **mlops-activity**. Selected Region: **ap-southeast-2**. Confirm it in AWS Settings > View all projects > Overview > Additional Info > Region.
@@ -25,9 +27,9 @@ Check project billing/credit balance and plan in AWS Settings. The user requires
 
 ## 3. GitHub
 
-GitHub authentication is complete in WSL. The preparation repository is private: https://github.com/saadalit/mlops-activity-prep. All workflows are manual to avoid automatic CI usage; verify that your included Actions allowance covers the run before starting Validate preparation. Local configuration and rule checks have passed.
+The private repository is https://github.com/saadalit/nvda-23I-0630. The owner grants repository access to collaborators, who can then use `dvc pull` without separate storage credentials. Current Actions run on the repository-scoped WSL self-hosted runner and publish commit-tagged images from `main` to GHCR after verification.
 
-The Publish workflow is manual and requires the actual application Dockerfile. A private GHCR image requires a package-read credential on EC2. The manual Deploy workflow needs environment `activity-aws` secrets `EC2_HOST`, `EC2_SSH_KEY`, and verified `EC2_KNOWN_HOSTS`. It cannot be exercised until the actual application and AWS deployment exist. GitHub-hosted runner IPs change; the restrictive SSH security group will block them unless a controlled deployment access method is configured. Use local SSH deployment for the activity by default; do not open SSH worldwide to make CI work.
+The older manual AWS workflow belongs to environment preparation. The current assignment can be graded from a private clone and Docker Compose. The optional EC2 inspection site uses its own temporary credentials. Its password and instructor replay credentials are independent.
 
 ## 4. Tomorrow's specification
 
