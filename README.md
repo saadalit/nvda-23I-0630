@@ -68,6 +68,17 @@ docker compose -f compose.airflow.yml -f compose.airflow.nvda.yaml exec -T airfl
 
 The DAG verifies both data snapshots, checks the running API and metric names, then finds the serving model's finished MLflow run and lineage. Airflow is an optional verification workflow. The API's autonomous replay worker owns retraining and promotion.
 
+## Kubernetes bonus
+
+With `kind`, `kubectl`, and the Docker CLI installed locally, pull DVC data and run:
+
+```sh
+docker build -t nvda-market:k8s .
+bash scripts/verify-kubernetes.sh
+```
+
+The script uses a kind cluster named `nvda-bonus` by default and creates the `nvda-bonus` namespace. Set `NVDA_KIND_CLUSTER` to reuse a local kind cluster. It deploys the real student API with probes, scales it from one to two replicas, inspects both replicas, and prints the Service endpoints. Replicas run offline and cannot start extra replay listeners. For a browser/API client, target the chosen cluster and run `kubectl -n nvda-bonus port-forward service/nvda-inspection 18000:8000`. The Compose deployment remains authoritative for replay and persistent grading evidence.
+
 ## Temporary instructor host
 
 The optional EC2 deployment uses the same Compose API with an HTTPS gateway. The [published inspection URL](https://nvda-32-236-233-113.sslip.io/docs) is password-protected and time-limited. Share the username and password privately. The evaluator can call the five student endpoints. MLflow, Grafana, Prometheus and Alertmanager remain on the instance's loopback interfaces.

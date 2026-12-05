@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nvda-inspection
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nvda-inspection
+  template:
+    metadata:
+      labels:
+        app: nvda-inspection
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: nvda-market:k8s
+          imagePullPolicy: Never
+          env:
+            - name: DATA_MODE
+              value: offline
+            - name: ROLL_NO
+              value: "23I-0630"
+            - name: DATASET_PATH
+              value: /data/nvda.csv
+          ports:
+            - name: http
+              containerPort: 8000
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 3
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            periodSeconds: 3
+          volumeMounts:
+            - name: data
+              mountPath: /data
+              readOnly: true
+            - name: evidence
+              mountPath: /evidence
+      volumes:
+        - name: data
+          configMap:
+            name: nvda-development-data
+        - name: evidence
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nvda-inspection
+spec:
+  selector:
+    app: nvda-inspection
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
