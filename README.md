@@ -114,3 +114,9 @@ uses `aws/compose.destination.yaml` and `bash aws/deploy-course-destination.sh`
 to install the page under the existing gateway authentication. The gateway
 configuration backup is `/opt/nvda-course/Caddyfile.before-destination`. Restoring
 that file and restarting the gateway restores the earlier root redirect.
+
+The public HTTP health probe at `http://32.236.233.113:80/health` supports
+GET and HEAD without credentials and reflects the running API's health.
+Other paths on TCP 80 redirect to HTTPS. The owner can install this probe
+with `bash aws/enable-course-http-health.sh` from the existing course setup.
+The pre-change gateway configuration is kept as `Caddyfile.before-http-health`.
