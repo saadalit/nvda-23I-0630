@@ -12,32 +12,51 @@ tar -cf - aws/compose.destination.yaml aws/relay | ssh "${options[@]}" "$remote"
 ssh "${options[@]}" "$remote" 'cd /opt/nvda-course && bash -s' <<'REMOTE'
 set -euo pipefail
 compose=(sudo docker compose -f compose.yaml -f aws/compose.course.yaml -f aws/compose.destination.yaml)
+if ! sudo test -s .destination-key; then
+    sudo sh -c 'umask 077; python3 -c "import secrets; print(secrets.token_hex(32))" > .destination-key'
+    sudo chown 65532:65532 .destination-key
+    sudo chmod 0400 .destination-key
+fi
 "${compose[@]}" config --quiet
-"${compose[@]}" up -d --no-build --no-deps destination
+"${compose[@]}" up -d --no-build --no-deps --force-recreate destination
 curl -fsS --retry 8 --retry-all-errors http://127.0.0.1:18083/destination >/dev/null
-"${compose[@]}" exec -T destination python -c 'import sqlite3; db=sqlite3.connect("file:/course-evidence/agent.sqlite3?mode=ro", uri=True); db.execute("SELECT 1 FROM attempts LIMIT 1").fetchall()'
-if ! grep -q 'reverse_proxy @destination ' Caddyfile; then
+"${compose[@]}" exec -T destination python -c 'import sqlite3; db=sqlite3.connect("file:/course-evidence/agent.sqlite3?mode=ro", uri=True); db.execute("SELECT 1 FROM attempts LIMIT 1").fetchall()' </dev/null
+if ! grep -q '^        # NVDA public destination prompt$' Caddyfile; then
     umask 077
-    cp -p Caddyfile Caddyfile.before-destination
+    cp -p Caddyfile Caddyfile.before-public-destination
     python3 - <<'PYTHON'
+import re
 from pathlib import Path
+
 path = Path("Caddyfile")
 contents = path.read_text()
-insert = "        @endpoint {"
-if contents.count(insert) != 1:
-    raise SystemExit("Expected exactly one course endpoint route")
+auth = re.search(r"(?m)^    basic_auth \{\n(?:        [^\n]+\n)+    \}\n", contents)
+route = "    route {\n"
+marker = "        @endpoint {"
+if auth is None or contents.count(route) != 1 or contents.count(marker) != 1:
+    raise SystemExit("Expected the standard course gateway configuration")
+contents = contents[:auth.start()] + contents[auth.end():]
 fragment = Path("aws/relay/caddy-route.txt").read_text()
-path.write_text(contents.replace(insert, fragment + insert))
+old = fragment.split("\n", 1)[1]
+if contents.count(old) > 1:
+    raise SystemExit("Expected at most one previous destination route")
+contents = contents.replace(old, "")
+private_routes = "".join("    " + line for line in auth.group().splitlines(keepends=True))
+path.write_text(contents.replace(route, route + fragment + private_routes))
 PYTHON
-    if ! "${compose[@]}" run --rm --no-deps --entrypoint caddy gateway validate --config /etc/caddy/Caddyfile; then
-        cat Caddyfile.before-destination > Caddyfile
+    if ! "${compose[@]}" run -T --rm --no-deps --entrypoint caddy gateway validate --config /etc/caddy/Caddyfile </dev/null; then
+        cat Caddyfile.before-public-destination > Caddyfile
         exit 1
     fi
     "${compose[@]}" restart gateway
 fi
 "${compose[@]}" ps --services --status running
 REMOTE
-curl --netrc-file "$state/https.netrc" --fail --silent --show-error --retry 4 --retry-all-errors "https://$host/" | grep -q 'id="settings"'
+curl --fail --silent --show-error --retry 4 --retry-all-errors "https://$host/" | grep -q 'id="settings"'
 curl --netrc-file "$state/https.netrc" --fail --silent --show-error "https://$host/ready"
-printf '
-'
+umask 077
+mkdir -p secrets
+key=$(ssh "${options[@]}" "$remote" 'sudo cat /opt/nvda-course/.destination-key')
+[[ "$key" =~ ^[0-9a-f]{64}$ ]]
+printf 'https://%s/#settings=%s\n' "$host" "$key" > secrets/ec2-destination-link.txt
+printf '\nOwner settings link saved to secrets/ec2-destination-link.txt\n'

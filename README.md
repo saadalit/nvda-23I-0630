@@ -101,8 +101,10 @@ Only the normalized NVDA CSV is on the host's encrypted private disk. The hosted
 
 ### Hosted POST destination
 
-Open the authenticated hosted site at its root and paste a public HTTPS API
-base URL in the dialog. The service sends copies of newly accepted replay
+The hosted landing page opens directly to the URL prompt. To change the
+shared forwarding destination, open the private settings link created by
+the deployment script at `secrets/ec2-destination-link.txt`. The link opens
+the same dialog with saving enabled. Paste a public HTTPS API base URL. The service sends copies of newly accepted replay
 requests to that base plus `/v1/predictions` and `/v1/agent-events`. Receivers
 should accept JSON and use the stable `Idempotency-Key` header for retries.
 Original replay traffic still goes to the instructor API with its own credentials.
@@ -111,9 +113,9 @@ destination page can be configured before any prediction traffic exists.
 
 The owner can update or pause forwarding from the same page. The course stack
 uses `aws/compose.destination.yaml` and `bash aws/deploy-course-destination.sh`
-to install the page under the existing gateway authentication. The gateway
-configuration backup is `/opt/nvda-course/Caddyfile.before-destination`. Restoring
-that file and restarting the gateway restores the earlier root redirect.
+to install the public prompt. The application inspection endpoints retain
+their HTTPS login. The pre-change gateway configuration is kept at
+`/opt/nvda-course/Caddyfile.before-public-destination`.
 
 The public HTTP health probe at `http://32.236.233.113:80/health` supports
 GET and HEAD without credentials and reflects the running API's health.

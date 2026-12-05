@@ -4,14 +4,32 @@ const statusLine = document.querySelector("#status");
 const errorLine = document.querySelector("#error");
 const saveButton = document.querySelector("#save");
 
-async function refresh(openIfEmpty = false) {
+function readSettingsLink() {
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  if (fragment.has("settings")) {
+    sessionStorage.setItem("nvda-destination-key", fragment.get("settings"));
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  const key = sessionStorage.getItem("nvda-destination-key");
+  return key ? { "X-NVDA-Settings": key } : {};
+}
+
+let access = readSettingsLink();
+window.addEventListener("hashchange", () => {
+  access = readSettingsLink();
+  refresh(true);
+});
+
+async function refresh(open = false) {
   try {
-    const response = await fetch("/destination");
+    const response = await fetch("/destination", { headers: access });
     if (!response.ok) throw new Error("Could not read delivery settings.");
-    const { url, status } = await response.json();
-    statusLine.textContent = status;
+    const { can_configure: canConfigure, url, status } = await response.json();
+    statusLine.textContent = canConfigure ? status : "";
+    document.querySelector("#settings-link-note").hidden = canConfigure;
+    saveButton.disabled = !canConfigure;
     if (!dialog.open) input.value = url ?? "";
-    if (openIfEmpty && !url && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) dialog.showModal();
   } catch (error) {
     statusLine.textContent = error.message;
   }
@@ -26,7 +44,7 @@ dialog.querySelector("form").onsubmit = async (event) => {
   try {
     const response = await fetch("/destination", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-NVDA-Settings": "1" },
+      headers: { "Content-Type": "application/json", ...access },
       body: JSON.stringify({ url: input.value }),
     });
     const result = await response.json();
@@ -41,4 +59,4 @@ dialog.querySelector("form").onsubmit = async (event) => {
   }
 };
 refresh(true);
-setInterval(refresh, 5000);
+setInterval(() => refresh(), 5000);
