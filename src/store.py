@@ -87,6 +87,14 @@ class Store:
                        (*self.identity, payload["event_id"], compact(payload), deadline))
         return self.item("prediction", payload["event_id"])
 
+    def has_promotion(self, trigger):
+        with self.connect() as db:
+            return db.execute("""SELECT 1 FROM trace WHERE json_extract(value, '$.action')='PROMOTE'
+                                  AND json_extract(value, '$.roll_no')=?
+                                  AND json_extract(value, '$.session_id')=?
+                                  AND json_extract(value, '$.details.trigger_evidence_id')=? LIMIT 1""",
+                              (*self.identity, trigger)).fetchone() is not None
+
     def item(self, kind, identifier):
         with self.connect() as db:
             return db.execute("SELECT * FROM outbound WHERE kind=? AND roll=? AND session=? AND id=?",

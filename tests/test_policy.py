@@ -8,7 +8,7 @@ from src.policy import Policy
 from src.store import Store
 
 
-def synthetic_history(shift):
+def synthetic_history(shift, shock=False):
     rng = np.random.default_rng(630)
     sessions = calendars.get_calendar("XNYS").sessions_in_range("2024-01-02", "2025-05-01")
     close, bars = 100, []
@@ -16,7 +16,8 @@ def synthetic_history(shift):
     for i, session in enumerate(sessions):
         open_price = close
         if i:
-            close *= 1 + .01 * signals[i - 1] * (-1 if shift and i > 165 else 1)
+            amplitude = .05 if shock and i > 140 else .01
+            close *= 1 + amplitude * signals[i - 1] * (-1 if shift and i > 165 else 1)
         bars.append({"date": session.strftime("%Y-%m-%d"), "open": open_price, "close": close,
                      "high": max(open_price, close) * 1.001, "low": min(open_price, close) * .999,
                      "volume": int(100000 if signals[i] > 0 else 1000)})

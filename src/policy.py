@@ -21,6 +21,18 @@ TRAIN_MIN = 80
 TRAIN_WINDOW = 160
 VALIDATION_MIN = 12
 IMPROVEMENT = .002
+DRIFT_FEATURES = ("return1", "volatility", "relative_volume")
+
+
+def distribution_check(frame, reference):
+    recent = frame.dropna(subset=list(FEATURES)).tail(RECENT)
+    shifts = {}
+    for feature in DRIFT_FEATURES:
+        if len(recent) >= RECENT and len(reference.get(feature, [])) >= 100:
+            result = ks_2samp(reference[feature], recent[feature])
+            shifts[feature] = {"statistic": float(result.statistic), "p_value": float(result.pvalue)}
+    detected = any(row["statistic"] >= SHIFT and row["p_value"] <= SHIFT_P for row in shifts.values())
+    return detected, shifts
 
 
 class Policy:
@@ -35,19 +47,13 @@ class Policy:
     def observe(self, event_id, bars, frame, manifest):
         version = manifest.get("model_version")
         reference = manifest.get("drift_reference", {})
-        recent = frame.dropna(subset=list(FEATURES)).tail(RECENT)
-        shifts = {}
-        for feature in ("return1", "volatility", "relative_volume"):
-            if len(recent) >= RECENT and len(reference.get(feature, [])) >= 100:
-                result = ks_2samp(reference[feature], recent[feature])
-                shifts[feature] = {"statistic": float(result.statistic), "p_value": float(result.pvalue)}
+        distribution_shift, shifts = distribution_check(frame, reference)
         records = sorted(self.store.get("matured", {}).values(), key=lambda row: row["target_date"])
         errors = [row["probability"] - row["truth"] for row in records if row["model_version"] == version][-PERFORMANCE_WINDOW:]
         performance = {}
         if len(errors) >= PERFORMANCE_MIN:
             performance = {"mean_error": float(np.mean(errors)), "brier": float(np.mean(np.square(errors)))}
         baseline = manifest.get("validation_metrics", {}).get("validation", {}).get("brier")
-        distribution_shift = any(row["statistic"] >= SHIFT and row["p_value"] <= SHIFT_P for row in shifts.values())
         degradation = bool(performance and (abs(performance["mean_error"]) >= BIAS or
                            (baseline is not None and performance["brier"] >= baseline + BRIER_DEGRADATION)))
         detected = distribution_shift or degradation
@@ -83,8 +89,13 @@ class Policy:
     def work_once(self):
         with self.lock:
             jobs = self.store.get("training_jobs", [])
-            job = next((row for row in jobs if row["state"] in ("PENDING", "BLOCKED")), None)
+            job = next((row for row in jobs if row["state"] == "PROMOTING"), None)
+            if job is None:
+                job = next((row for row in jobs if row["state"] in ("PENDING", "BLOCKED")), None)
         if job is None:
+            return
+        if job["state"] == "PROMOTING":
+            self.finish_promotion(job)
             return
         bars = self.store.get("history", [])
         incumbent, serving = self.registry.serving()
@@ -126,15 +137,10 @@ class Policy:
                        **result, minimum_brier_improvement=IMPROVEMENT, validation_minimum=VALIDATION_MIN,
                        incumbent_version=version, trigger_evidence_id=job["trigger_evidence_id"])
             if passed:
-                self.registry.promote(manifest)
-                actual, _ = self.registry.serving()
-                if actual is None or actual["model_sha256"] != manifest["model_sha256"]:
-                    raise ValueError("promoted model is not active")
-                self.trace(event, "PROMOTE", "SERVING", actual["model_version"], old_model_version=version,
-                           old_model_sha256=incumbent["model_sha256"], new_model_version=actual["model_version"],
-                           new_model_sha256=actual["model_sha256"], serving_model_version=actual["model_version"],
-                           artifact=actual["model_path"], trigger_evidence_id=job["trigger_evidence_id"])
-                self.complete(job, "PROMOTED", list(head))
+                pending = {"candidate": manifest, "incumbent_version": version,
+                           "incumbent_sha256": incumbent["model_sha256"]}
+                self.complete(job, "PROMOTING", list(head), **pending)
+                self.finish_promotion(job | pending | {"examined": list(head)})
             else:
                 self.trace(event, "REJECT", "REJECTED", manifest["model_version"], incumbent_version=version,
                            trigger_evidence_id=job["trigger_evidence_id"], artifact=manifest["model_path"])
@@ -143,11 +149,33 @@ class Policy:
             self.trace(event, "TRAIN", "FAILED", version, **expected, error=type(error).__name__)
             self.complete(job, "FAILED", list(head))
 
-    def complete(self, job, state, head):
+    def finish_promotion(self, job):
+        manifest = job["candidate"]
+        trigger = job["trigger_evidence_id"]
+        try:
+            self.registry.promote(manifest)
+            actual, _ = self.registry.serving()
+            if actual is None or actual["model_sha256"] != manifest["model_sha256"]:
+                raise ValueError("verified candidate is not serving")
+        except (OSError, ValueError) as error:
+            self.trace(job["event_id"], "TRAIN", "FAILED", job["incumbent_version"],
+                       error=type(error).__name__, trigger_evidence_id=trigger,
+                       data_version=manifest["data_sha256"], label_cutoff=manifest["trained_through"])
+            self.complete(job, "FAILED", job["examined"])
+            return
+        if not self.store.has_promotion(trigger):
+            self.trace(job["event_id"], "PROMOTE", "SERVING", actual["model_version"],
+                       old_model_version=job["incumbent_version"], old_model_sha256=job["incumbent_sha256"],
+                       new_model_version=actual["model_version"], new_model_sha256=actual["model_sha256"],
+                       serving_model_version=actual["model_version"], artifact=actual["model_path"],
+                       trigger_evidence_id=trigger)
+        self.complete(job, "PROMOTED", job["examined"])
+
+    def complete(self, job, state, head, **fields):
         with self.lock:
             jobs = self.store.get("training_jobs", [])
             for current in jobs:
                 if current["trigger_evidence_id"] == job["trigger_evidence_id"]:
-                    current.update(state=state, examined=head)
+                    current.update(state=state, examined=head, **fields)
                     break
             self.store.put("training_jobs", jobs)
