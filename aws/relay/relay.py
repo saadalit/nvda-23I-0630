@@ -1,6 +1,7 @@
 """Authenticated course-site companion for copies of new accepted replay POSTs."""
 
 import hashlib
+import hmac
 import http.client
 import ipaddress
 import json
@@ -18,6 +19,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).parent
 SOURCE = Path(os.getenv("RELAY_SOURCE", "/course-evidence/agent.sqlite3"))
 STATE = Path(os.getenv("RELAY_STATE", "/evidence/relay.sqlite3"))
+ACCESS_KEY = Path(os.getenv("RELAY_ACCESS_KEY", "/run/nvda-destination-key"))
 PATHS = {"prediction": "/v1/predictions", "evidence": "/v1/agent-events"}
 
 
@@ -146,11 +148,24 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, code, **values):
         self.respond(code, json.dumps(values).encode("utf-8"))
 
+    def can_configure(self):
+        supplied = self.headers.get("X-NVDA-Settings", "")
+        if not re.fullmatch(r"[0-9a-f]{64}", supplied):
+            return False
+        try:
+            expected = ACCESS_KEY.read_bytes().strip()
+        except OSError:
+            return False
+        return hmac.compare_digest(supplied.encode("ascii"), expected)
+
     def do_GET(self):
         if self.path == "/destination":
+            if not self.can_configure():
+                self.reply(200, can_configure=False)
+                return
             with state() as db:
                 url, status = db.execute("SELECT url, status FROM target").fetchone()
-            self.reply(200, url=url, status=status)
+            self.reply(200, can_configure=True, url=url, status=status)
             return
         assets = {"/": ("index.html", "text/html; charset=utf-8"),
                   "/destination.js": ("destination.js", "text/javascript; charset=utf-8"),
@@ -166,9 +181,9 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, error="Not found")
             return
         if (self.headers.get("Origin") != "https://" + self.headers.get("Host", "")
-                or self.headers.get("X-NVDA-Settings") != "1"
+                or not self.can_configure()
                 or self.headers.get_content_type() != "application/json"):
-            self.reply(403, error="Save from the hosted settings page.")
+            self.reply(403, error="Open the private destination settings link to save changes.")
             return
         try:
             length = int(self.headers.get("Content-Length", 0))

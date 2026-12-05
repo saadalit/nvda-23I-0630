@@ -10,10 +10,9 @@
 <body>
   <main>
     <h1>NVDA Market Intelligence</h1>
-    <p id="status" role="status">Checking delivery settings?</p>
+    <p id="status" role="status"></p>
     <nav aria-label="Service">
       <button id="edit">Set POST destination</button>
-      <a href="/docs">API documentation</a>
     </nav>
   </main>
   <dialog id="settings" aria-labelledby="title">
@@ -23,10 +22,11 @@
       <label for="url">API base URL</label>
       <input id="url" type="url" placeholder="https://api.example.com" autocomplete="off" spellcheck="false">
       <p class="hint">Use a public HTTPS URL reachable from EC2. Leave blank to pause forwarding.</p>
+      <p class="hint" id="settings-link-note" hidden>Open your destination settings link to save changes.</p>
       <p id="error" role="alert" hidden></p>
       <div class="actions">
         <button type="button" id="close">Cancel</button>
-        <button type="submit" id="save">Save destination</button>
+        <button type="submit" id="save" disabled>Save destination</button>
       </div>
     </form>
   </dialog>

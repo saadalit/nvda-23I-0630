@@ -1,3 +1,4 @@
+        # NVDA public destination prompt
         @destination {
             path / /destination /destination.js /destination.css
         }
