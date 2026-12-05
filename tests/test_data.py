@@ -40,3 +40,11 @@ def test_filter_before_validation(tmp_path):
     path.write_text("date,open,high,low,close,volume,Name\n"
                     "2018-02-07,,,,,,OTHER\n2018-02-07,2,3,1,2,0,NVDA\n")
     assert read_csv(path) == [bar("2018-02-07")]
+
+
+def test_exchange_calendar_rejects_holiday_and_accepts_early_close():
+    with pytest.raises(InvalidData, match="not an XNYS session"):
+        validate([bar("2017-12-25")])
+    with pytest.raises(InvalidData, match="not an XNYS session"):
+        validate([bar("2017-12-24")])
+    assert len(validate([bar("2017-11-24"), bar("2017-12-22"), bar("2017-12-26")])) == 3

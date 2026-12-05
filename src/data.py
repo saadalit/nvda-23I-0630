@@ -5,8 +5,11 @@ import csv
 import hashlib
 import json
 import math
-from datetime import date
+from datetime import date, timedelta
+from functools import lru_cache
 from pathlib import Path
+
+import exchange_calendars as calendars
 
 FIELDS = ("date", "open", "high", "low", "close", "volume")
 PRICES = FIELDS[1:5]
@@ -33,15 +36,36 @@ def canonical_hash(bars):
     return digest(compact(sorted(bars, key=date_key)).encode("utf-8"))
 
 
-def session_date(value):
+def iso_date(value):
     if not isinstance(value, str):
         raise InvalidData("expected ISO session date")
     try:
         parsed = date.fromisoformat(value)
     except ValueError as error:
         raise InvalidData("invalid session date") from error
-    if parsed.isoformat() != value or parsed.weekday() >= 5:
-        raise InvalidData("expected YYYY-MM-DD weekday")
+    if parsed.isoformat() != value:
+        raise InvalidData("expected YYYY-MM-DD")
+    return parsed
+
+
+@lru_cache(maxsize=16)
+def exchange_calendar(first_year, last_year):
+    try:
+        return calendars.get_calendar("XNYS", start=date(first_year, 1, 1) - timedelta(days=14),
+                                      end=date(last_year, 12, 31) + timedelta(days=14))
+    except (ValueError, OverflowError) as error:
+        raise InvalidData("session date outside supported exchange calendar") from error
+
+
+def calendar_for(first, last):
+    return exchange_calendar(iso_date(first).year, iso_date(last).year)
+
+
+def session_date(value, calendar=None):
+    day = iso_date(value)
+    calendar = calendar if calendar is not None else exchange_calendar(day.year, day.year)
+    if not calendar.is_session(value):
+        raise InvalidData(f"{value}: not an XNYS session")
     return value
 
 
