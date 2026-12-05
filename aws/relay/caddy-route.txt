@@ -1,7 +1,15 @@
-        # NVDA public destination prompt
+        # NVDA public inspection
         @destination {
-            path / /destination /destination.js /destination.css
+            path / /inspection.js /destination-demo /destination /destination.js /destination.css
         }
         reverse_proxy @destination 127.0.0.1:18083 {
+            header_up -Authorization
+        }
+        @public_status {
+            method GET HEAD
+            path /health /ready
+        }
+        reverse_proxy @public_status 127.0.0.1:8000 {
+            method GET
             header_up -Authorization
         }
