@@ -167,14 +167,21 @@ class Listener:
         if phase not in ("OPEN", "CLOSED"):
             raise ValueError("unknown phase")
         event_id = event["event_id"]
+        for earlier in self.store.pending("prediction"):
+            if earlier["id"] != event_id and self.store.latest_event_attempt(earlier["id"]):
+                # Recover old acknowledgements after handling the active deadline.
+                self.store.put("receipt_recovery_pending", True)
+                break
         item = self.store.item("prediction", event_id)
         if item:
             if not item["receipt"] and not item["stopped"] and (phase == "OPEN" or self.store.latest_event_attempt(event_id)):
                 self.send(item, recovery=phase == "CLOSED")
-            return
-        if phase == "CLOSED":
-            return
-        self.process(event)
+        elif phase == "OPEN":
+            self.process(event)
+        if phase == "CLOSED" and self.store.get("receipt_recovery_pending"):
+            for earlier in self.store.pending("prediction"):
+                if earlier["id"] != event_id and self.store.latest_event_attempt(earlier["id"]):
+                    self.send(earlier, recovery=True)
 
     def fetch(self, event):
         timeout = 5
@@ -321,4 +328,5 @@ class Listener:
             self.trace(item["id"], "SUBMIT", "ACCEPTED" if receipt else "FAILED", payload["model_version"],
                        http_status=status, receipt_id=receipt.get("receipt_id") if receipt else None, error=error)
             if receipt:
-                self.store.put("last_receipt_id", receipt["receipt_id"])
+                if self.store.get("last_event_id") == item["id"] or not self.store.get("last_receipt_id"):
+                    self.store.put("last_receipt_id", receipt["receipt_id"])

@@ -7,5 +7,7 @@ RUN pip install --no-cache-dir -r requirements-app.lock && pip check
 COPY src src
 COPY tests tests
 RUN install -d -o 65532 -g 65532 /evidence /mlflow && touch /evidence/.volume /mlflow/.volume && chown 65532:65532 /evidence/.volume /mlflow/.volume
+ARG SOURCE_REVISION=working-tree
+ENV CODE_REVISION=${SOURCE_REVISION}
 USER 65532:65532
 CMD ["python", "-m", "uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

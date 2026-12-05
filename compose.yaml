@@ -4,7 +4,7 @@ x-application: &application
   build:
     context: .
     args:
-      CODE_REVISION: ${CODE_REVISION:-working-tree}
+      SOURCE_REVISION: ${CODE_REVISION:-working-tree}
 services:
   app:
     <<: *application

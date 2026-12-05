@@ -31,7 +31,7 @@ jobs:
           docker run --rm --entrypoint amtool -v "$PWD/monitoring/nvda:/config:ro" prom/alertmanager:v0.28.1 check-config /config/alertmanager.yml /config/alertmanager.slack.yml
       - name: Build application image
         run: |
-          docker build --build-arg "CODE_REVISION=$GITHUB_SHA" \
+          docker build --build-arg "SOURCE_REVISION=$GITHUB_SHA" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --tag "nvda-ci:$GITHUB_SHA" .
       - name: Test built image
