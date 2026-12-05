@@ -79,6 +79,7 @@ def test_restart_recovers_exact_payload_in_closed_and_evidence_after_finished(tm
     assert first.store.item("prediction", "evt1")["receipt"] is None
     mock.event["phase"] = "CLOSED"
     restarted = listener(tmp_path, mock)
+    restarted.now = lambda: time() + 2
     restarted.step()
     restarted.step()
     assert restarted.store.get("last_receipt_id") == "receipt"
@@ -127,7 +128,7 @@ def test_retry_after_and_deadline(tmp_path, status):
     assert len(mock.posted) == 1 and not mock.predictions
     app.step()
     assert len(mock.posted) == 1
-    app.resume.clear()
+    app.now = lambda: time() + 31
     mock.prediction_error = None
     app.step()
     assert len(mock.posted) == 2 and mock.posted[0] == mock.posted[1]
@@ -157,3 +158,39 @@ def test_evidence_deadline_stops_uploads(tmp_path):
     app.evidence_cutoff = time() - 1
     app.send(app.store.pending("evidence")[0])
     assert not mock.evidence
+
+@pytest.mark.parametrize("status", (429, 503, 409, None))
+def test_finished_recovery_persists_retry_and_receipt(tmp_path, status):
+    now = time()
+    mock = Replay()
+    first = listener(tmp_path, mock)
+    first.now = lambda: now
+    first.step()
+    mock.event.update(phase="FINISHED", event_id=None, as_of="2025-03-07", next_session=None, deadline_utc=None,
+                      evidence_deadline_utc=stamp(now + (12 if status is None else 60)))
+    mock.bars.append(bar("2025-03-07"))
+    mock.prediction_error = status or 503
+    now += 5
+    first.step()
+    assert first.finished.is_set() and len(mock.posted) == 2
+    restarted = listener(tmp_path, mock)
+    restarted.now = lambda: now
+    assert restarted.finished.is_set()
+    restarted.step()
+    assert len(mock.posted) == 2
+    mock.prediction_error = None
+    now += 31
+    restarted.step()
+    item = restarted.store.item("prediction", "evt1")
+    if status == 409:
+        assert item["stopped"] and not item["receipt"]
+        assert len(mock.posted) == 2
+    elif status is None:
+        assert not item["receipt"] and len(mock.posted) == 2
+        assert restarted.store.get("unresolved_prediction_receipts") == ["evt1"]
+    else:
+        assert json.loads(item["receipt"]) == mock.receipt
+        assert len(mock.predictions) == len(set(mock.posted)) == 1
+        attempts = [json.loads(line) for line in (tmp_path / "predictions.jsonl").read_text().splitlines()]
+        assert [a["http_status"] for a in attempts] == [None, status, 200]
+        assert attempts[-1]["receipt"] == mock.receipt

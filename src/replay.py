@@ -90,11 +90,12 @@ class Listener:
         self.finished = Event()
         self.client = httpx.Client(base_url=config.url, headers={"Authorization": f"Bearer {config.token}"},
                                    transport=transport, timeout=5, follow_redirects=False)
-        self.resume = {}
-        self.server_offset = 0
+        if store.get("replay_finished"):
+            self.finished.set()
+        self.server_offset = store.get("market_clock_offset", 0.0)
         self.evidence_cutoff = store.get("evidence_cutoff")
         self.poll = config.poll
-        self.error_until = 0.0
+        self.error_until = store.get("market_poll_retry_at", 0.0)
 
     def now(self):
         return time() + self.server_offset
@@ -107,17 +108,20 @@ class Listener:
         sender = Thread(target=self.flush_evidence, daemon=True)
         sender.start()
         try:
-            while not self.stop.is_set() and not self.finished.is_set():
+            while not self.stop.is_set():
                 try:
                     self.step()
                 except (httpx.HTTPError, InvalidData, ValueError, KeyError, TypeError) as error:
                     self.trace(None, "ERROR", "POLL_FAILED", error=type(error).__name__)
-                pending = [self.resume.get(("prediction", row["id"]), math.inf)
-                           for row in self.store.pending("prediction")]
-                retry_delay = max(0.05, min(pending, default=math.inf) - self.now())
-                self.stop.wait(max(0.05, self.error_until - self.now(), min(self.poll, retry_delay)))
-            if self.finished.is_set():
-                self.stop.wait()
+                pending = [self.eligible_at(row) for row in self.store.pending("prediction")]
+                retry_delay = max(.05, min(pending, default=math.inf) - self.now())
+                delay = min(self.poll, retry_delay) if any(at > self.now() for at in pending) else self.poll
+                finished_recovery = not pending or (
+                    self.evidence_cutoff is not None and self.now() >= self.evidence_cutoff)
+                if self.finished.is_set() and (finished_recovery or not self.recovery_pending()):
+                    self.stop.wait()
+                else:
+                    self.stop.wait(max(.05, self.error_until - self.now(), delay))
         finally:
             sender.join(timeout=6)
             self.client.close()
@@ -133,14 +137,21 @@ class Listener:
             self.stop.wait(.25)
 
     def step(self):
+        if self.finished.is_set():
+            self.recover_finished()
+            return
+        if self.now() < self.error_until:
+            return
         response = self.client.get("/v1/session")
         if response.status_code in (401, 403, 429, 503):
             self.error_until = self.now() + retry_after(response, self.now(), self.poll)
+            self.store.put("market_poll_retry_at", self.error_until)
             self.trace(None, "ERROR", "SESSION_HTTP_ERROR", http_status=response.status_code)
             return
         response.raise_for_status()
         if "Date" in response.headers:
             self.server_offset = parsedate_to_datetime(response.headers["Date"]).timestamp() - time()
+            self.store.put("market_clock_offset", self.server_offset)
         event = response.json()
         phase = event["phase"]
         if event["session_id"] != self.config.session or event["symbol"] != "NVDA" or event["mode"] != "REPLAY":
@@ -159,10 +170,12 @@ class Listener:
         if phase == "FINISHED":
             if not self.finalize(event):
                 return
-            self.finished.set()
             if self.evidence_cutoff is None:
                 self.evidence_cutoff = self.now() + 600
                 self.store.put("evidence_cutoff", self.evidence_cutoff)
+            self.store.put("replay_finished", True)
+            self.finished.set()
+            self.recover_finished()
             return
         if phase not in ("OPEN", "CLOSED"):
             raise ValueError("unknown phase")
@@ -190,6 +203,7 @@ class Listener:
         result = self.client.get("/v1/bars", params={"limit": self.config.limit}, timeout=timeout)
         if result.status_code in (429, 503):
             self.error_until = self.now() + retry_after(result, self.now(), min(self.poll, 1))
+            self.store.put("market_poll_retry_at", self.error_until)
             self.trace(event["event_id"], "FETCH", "RETRY", http_status=result.status_code)
             return None, None
         result.raise_for_status()
@@ -222,10 +236,25 @@ class Listener:
             self.update_history(validate(result["bars"], event["as_of"]))
         except (KeyError, InvalidData) as error:
             self.trace(None, "VALIDATE", "INVALID", error=str(error), snapshot=reference)
-        for item in self.store.pending("prediction"):
-            if self.store.latest_event_attempt(item["id"]):
-                self.send(item, recovery=True)
         return True
+
+    def recovery_pending(self):
+        return [item for item in self.store.pending("prediction")
+                if self.store.latest_event_attempt(item["id"])]
+
+    def recover_finished(self):
+        remaining = self.recovery_pending()
+        if self.evidence_cutoff is not None and self.now() >= self.evidence_cutoff:
+            unresolved = [item["id"] for item in remaining]
+            if unresolved and self.store.get("unresolved_prediction_receipts") != unresolved:
+                self.trace(None, "ERROR", "PREDICTION_RECEIPT_RECOVERY_EXPIRED", event_ids=unresolved)
+                self.store.put("unresolved_prediction_receipts", unresolved)
+            return
+        for item in remaining:
+            if self.evidence_cutoff is not None and self.now() >= self.evidence_cutoff:
+                break
+            if self.send(item, recovery=True) and self.history:
+                self.update_history(self.history)
 
     def process(self, event):
         started = monotonic()
@@ -286,12 +315,18 @@ class Listener:
                    snapshot=reference, data_sha256=sha)
         self.send(item, started=started)
 
+    def eligible_at(self, item):
+        prefix = f"retry_at:{item['kind']}:"
+        return max(self.store.get(prefix + "all", 0.0), self.store.get(prefix + "id:" + item["id"], 0.0))
+
     def send(self, item, recovery=False, started=None):
         kind = item["kind"]
         now = self.now()
-        key = (kind, item["id"])
-        throttle = (kind, "*")
-        if now < max(self.resume.get(key, 0), self.resume.get(throttle, 0)):
+        prefix = f"retry_at:{kind}:"
+        key = prefix + "id:" + item["id"]
+        throttle = prefix + "all"
+        retry = {}
+        if now < self.eligible_at(item):
             return
         deadline = epoch(item["deadline"]) if item["deadline"] else self.evidence_cutoff
         if deadline is not None and now >= deadline and not recovery:
@@ -314,15 +349,15 @@ class Listener:
                 error = f"HTTP {status}"
                 permanent = status not in (429, 503)
                 if status == 429:
-                    self.resume[throttle] = now + retry_after(response, now, 1)
+                    retry[throttle] = now + retry_after(response, now, 1)
                 elif status == 503:
-                    self.resume[key] = now + retry_after(response, now, 1)
+                    retry[key] = now + retry_after(response, now, 1)
         except (httpx.HTTPError, ValueError, KeyError, TypeError) as failure:
             error = type(failure).__name__
         if error and not permanent:
-            self.resume[key] = max(self.resume.get(key, 0), now + 1)
+            retry[key] = max(retry.get(key, 0), now + 1)
         self.store.finish_attempt(attempt, item, status, receipt, error, permanent,
-                                  monotonic() - started if started is not None else None)
+                                  monotonic() - started if started is not None else None, retry=retry)
         if kind == "prediction":
             payload = json.loads(item["payload"])
             self.trace(item["id"], "SUBMIT", "ACCEPTED" if receipt else "FAILED", payload["model_version"],
@@ -330,3 +365,4 @@ class Listener:
             if receipt:
                 if self.store.get("last_event_id") == item["id"] or not self.store.get("last_receipt_id"):
                     self.store.put("last_receipt_id", receipt["receipt_id"])
+        return receipt

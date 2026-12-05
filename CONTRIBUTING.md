@@ -27,7 +27,7 @@ NVDA release image. Set `NVDA_RELEASE_IMAGE` to your locally built tag or the
 published image digest.
 
 ```sh
-docker run --rm -v "$PWD:/checkout:ro" --workdir /checkout -e PYTHONPATH=/app "$NVDA_RELEASE_IMAGE" python grading/verify.py
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/checkout:ro" --workdir /checkout -e PYTHONPATH=/app "$NVDA_RELEASE_IMAGE" python grading/verify.py
 ```
 
 The check verifies the artifact and canonical input SHA-256 and reproduces the
