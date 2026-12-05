@@ -35,8 +35,8 @@ jobs:
             "${cache_args[@]}" --tag "nvda-ci:$GITHUB_SHA" .
       - name: Test built image
         run: |
-          docker run --rm "nvda-ci:$GITHUB_SHA" uv pip check --system
-          docker run --rm "nvda-ci:$GITHUB_SHA" python -m pytest -q
+          docker run --rm "nvda-ci:$GITHUB_SHA" uv --no-cache pip check --system
+          docker run --rm "nvda-ci:$GITHUB_SHA" python -m pytest -q -o cache_dir=/tmp/pytest_cache
       - name: Publish and pull the tested image
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         env:
