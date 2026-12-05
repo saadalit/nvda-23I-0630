@@ -40,9 +40,14 @@ jobs:
       - name: Test built image
         run: |
           docker run --rm "nvda-ci:$GITHUB_SHA" uv --no-cache pip check --system
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/aws:/app/aws:ro" "nvda-ci:$GITHUB_SHA" \
+          verification=$(mktemp -d)
+          trap 'rm -rf -- "$verification"' EXIT
+          cp --parents aws/relay/relay.py grading/verify.py grading/manifest.json \
+            grading/verification.json grading/model.joblib requirements-app.lock data/nvda.csv "$verification"
+          chmod -R a+rX "$verification"
+          docker run --rm -v "$verification/aws/relay:/app/aws/relay:ro" "nvda-ci:$GITHUB_SHA" \
             python -m pytest -q -o cache_dir=/tmp/pytest_cache
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/checkout:ro" --workdir /checkout \
+          docker run --rm -v "$verification:/checkout:ro" --workdir /checkout \
             -e PYTHONPATH=/app "nvda-ci:$GITHUB_SHA" python grading/verify.py
       - name: Train and check readiness from a clean DVC pull
         run: |
