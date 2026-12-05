@@ -98,3 +98,19 @@ The script uses a kind cluster named `nvda-bonus` by default and creates the `nv
 The optional EC2 deployment uses the same Compose API with an HTTPS gateway. The [published inspection URL](https://nvda-32-236-233-113.sslip.io/docs) is password-protected and time-limited. Share the username and password privately. The evaluator can call the five student endpoints. MLflow, Grafana, Prometheus and Alertmanager remain on the instance's loopback interfaces.
 
 Only the normalized NVDA CSV is on the host's encrypted private disk. The hosted app starts in offline mode and logs real training. When the instructor supplies replay credentials, update the private remote `.env` and recreate the app service. Export grading evidence before the scheduled EC2 termination because the root volume is deleted automatically. `aws/verify-course-host.sh` verifies authenticated readiness, the data hash and the termination schedule. The launch script is limited to the authorized project and Free plan.
+
+### Hosted POST destination
+
+Open the authenticated hosted site at its root and paste a public HTTPS API
+base URL in the dialog. The service sends copies of newly accepted replay
+requests to that base plus `/v1/predictions` and `/v1/agent-events`. Receivers
+should accept JSON and use the stable `Idempotency-Key` header for retries.
+Original replay traffic still goes to the instructor API with its own credentials.
+The course host runs offline until a replay is deliberately configured, so its
+destination page can be configured before any prediction traffic exists.
+
+The owner can update or pause forwarding from the same page. The course stack
+uses `aws/compose.destination.yaml` and `bash aws/deploy-course-destination.sh`
+to install the page under the existing gateway authentication. The gateway
+configuration backup is `/opt/nvda-course/Caddyfile.before-destination`. Restoring
+that file and restarting the gateway restores the earlier root redirect.
