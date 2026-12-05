@@ -3,7 +3,7 @@
   "title": "NVDA Replay Operations",
   "description": "Replay decisions, drift assessments, latency and scored model outcomes.",
   "schemaVersion": 41,
-  "version": 2,
+  "version": 3,
   "refresh": "10s",
   "time": {
     "from": "now-2h",
@@ -617,6 +617,56 @@
           ],
           "fields": "",
           "values": false
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "Volume skewness",
+      "type": "timeseries",
+      "description": "Adjusted skewness of 25 completed bars. Reference lines show the median and 5th/95th percentiles of the model's historical windows. Gaps indicate unavailable or rejected data.",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "nvda_volume_skewness",
+          "legendFormat": "{{statistic}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "custom": {
+            "lineInterpolation": "stepAfter",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
         }
       }
     }

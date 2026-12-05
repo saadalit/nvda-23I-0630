@@ -1,0 +1,41 @@
+{
+  "data_sha256": "15b1bff775cbc0267c5cd64578bcde606fea220ff40acb47a87dcc4bc60af4b5",
+  "reference_cutoff": "2017-01-27",
+  "contiguous_development_snapshots": [
+    1000,
+    1259
+  ],
+  "original_window": {
+    "observed": 1.7673413464702405,
+    "reference_median": 2.209657456745953,
+    "reference_low": -0.06909419768607251,
+    "reference_high": 3.6528608250815178,
+    "delta": -0.4423161102757125,
+    "minimum_delta": 1.0,
+    "reference_quantiles": [
+      0.05,
+      0.95
+    ],
+    "window_sessions": 25,
+    "reference_rows": 250,
+    "reference_source": "model_manifest",
+    "detected": false
+  },
+  "simulated_volume_tail": {
+    "observed": 4.999768803167364,
+    "reference_median": 2.209657456745953,
+    "reference_low": -0.06909419768607251,
+    "reference_high": 3.6528608250815178,
+    "delta": 2.790111346421411,
+    "minimum_delta": 1.0,
+    "reference_quantiles": [
+      0.05,
+      0.95
+    ],
+    "window_sessions": 25,
+    "reference_rows": 250,
+    "reference_source": "model_manifest",
+    "detected": true
+  },
+  "simulation": "Last confirmed development volume multiplied by 1000 in memory only."
+}

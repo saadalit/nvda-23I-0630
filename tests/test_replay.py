@@ -211,3 +211,17 @@ def test_holiday_metadata_repolls_and_malformed_bar_is_archived(tmp_path):
     assert payload["reason_code"] == "INVALID_DATA" and payload["data_sha256"]
     assert payload["target_date"] == "2017-12-27"
     assert list((tmp_path / "snapshots").glob("*.json"))
+
+
+
+def test_missing_replay_session_is_quality_failure(tmp_path):
+    mock = Replay()
+    mock.lose_response = False
+    mock.bars = [bar("2025-03-04"), bar("2025-03-06")]
+    agent = listener(tmp_path, mock)
+    agent.step()
+    decision = agent.store.latest()
+    assert decision["reason_code"] == "INVALID_DATA" and not decision["drift_detected"]
+    snapshot = agent.store.get("market_snapshot")
+    assert snapshot["quality"] == "INVALID" and snapshot["current"] is None
+    assert "missing a trading session" in snapshot["error"]

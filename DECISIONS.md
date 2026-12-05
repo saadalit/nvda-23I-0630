@@ -51,3 +51,32 @@ results motivate a larger or repeated gate assessment before any future policy
 change. The original 250-row holdout result and grading artifact are retained.
 The study records all 19 candidate decisions, including 17 failures to pass.
 See [the tracked study export](evidence/model-sensitivity.json).
+
+
+## Instructor feedback on volume skew and bad data
+
+While replay runs, GET /v1/session supplies the phase, deadline and next
+exchange session. GET /v1/bars supplies current and preceding completed
+OHLCV bars. /market/status exposes that inspection state and shows whether
+adaptation is paused. Dates come from the server. A future volume or close
+is never present at prediction time.
+
+For each valid replay snapshot, compare adjusted Fisher?Pearson skewness of
+the most recent 25 raw volume observations with same-length windows from up
+to 250 volumes used in fitting. Make the check only with at least 100
+reference observations. A new episode requires the observed score to leave
+the reference's 5th?95th percentile band and differ from its median by at
+least 1.0. Overlapping windows make this an empirical alarm, not a
+significance test. Constant windows use zero as the shape signal. Older
+artifacts reconstruct the reference only through the original fitting
+cutoff and report that source in the trace. The other drift and performance
+tests still run independently.
+
+A new trigger queues an automatic MLflow candidate. Training requires at
+least five matured fitting rows from the trigger session onward, in addition
+to the existing 80 training examples and twelve later validation examples.
+Candidate and incumbent are compared on the same held-out rows. Promotion
+requires improved Brier loss by at least 0.002. An invalid or pending
+snapshot pauses new training and promotion while preserving the incumbent.
+Missing values and interior exchange-session gaps trigger INVALID_DATA
+abstention, archive the received snapshot, and leave drift unassessed.

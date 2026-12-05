@@ -4,7 +4,7 @@ import logging
 from threading import Lock
 
 import numpy as np
-from scipy.stats import ks_2samp
+from scipy.stats import ks_2samp, skew
 
 from src.data import canonical_hash
 from src.model import FEATURES, features, fit, labeled, metrics, probabilities
@@ -21,6 +21,10 @@ TRAIN_MIN = 80
 TRAIN_WINDOW = 160
 VALIDATION_MIN = 12
 IMPROVEMENT = .002
+SKEW_MIN_REFERENCE = 100
+SKEW_MIN_DELTA = 1.0
+SKEW_TAILS = (.05, .95)
+POST_TRIGGER_FIT_MIN = 5
 DRIFT_FEATURES = ("return1", "volatility", "relative_volume")
 
 
@@ -33,6 +37,33 @@ def distribution_check(frame, reference):
             shifts[feature] = {"statistic": float(result.statistic), "p_value": float(result.pvalue)}
     detected = any(row["statistic"] >= SHIFT and row["p_value"] <= SHIFT_P for row in shifts.values())
     return detected, shifts
+
+
+def volume_skew_check(frame, reference, trained_through):
+    recent = frame["volume"].tail(RECENT).to_numpy(dtype=float)
+    reference_volume = reference.get("volume", [])
+    source = "model_manifest"
+    if not reference_volume and trained_through:
+        # Old artifacts lack raw volumes. Restrict reconstruction to known fitting dates.
+        eligible = labeled(frame)
+        reference_volume = eligible.loc[eligible.label_date <= trained_through, "volume"].tail(250).tolist()
+        source = "historical_cutoff"
+    if len(recent) < RECENT or not np.isfinite(recent).all() or len(reference_volume) < SKEW_MIN_REFERENCE:
+        return {}
+    windows = np.lib.stride_tricks.sliding_window_view(np.asarray(reference_volume, dtype=float), RECENT)
+    varying = np.ptp(windows, axis=-1) > 0
+    scores = np.zeros(len(windows))
+    if varying.any():
+        scores[varying] = skew(windows[varying], axis=-1, bias=False)
+    current = float(skew(recent, bias=False)) if np.ptp(recent) > 0 else 0.0
+    low, high = np.quantile(scores, SKEW_TAILS)
+    median = float(np.median(scores))
+    delta = current - median
+    return {"observed": current, "reference_median": median, "reference_low": float(low),
+            "reference_high": float(high), "delta": delta, "minimum_delta": SKEW_MIN_DELTA,
+            "reference_quantiles": list(SKEW_TAILS), "window_sessions": RECENT,
+            "reference_rows": len(reference_volume), "reference_source": source,
+            "detected": bool((current < low or current > high) and abs(delta) >= SKEW_MIN_DELTA)}
 
 
 class Policy:
@@ -48,6 +79,8 @@ class Policy:
         version = manifest.get("model_version")
         reference = manifest.get("drift_reference", {})
         distribution_shift, shifts = distribution_check(frame, reference)
+        skewness = volume_skew_check(frame, reference, manifest.get("trained_through"))
+        skew_shift = skewness.get("detected", False)
         records = sorted(self.store.get("matured", {}).values(), key=lambda row: row["target_date"])
         errors = [row["probability"] - row["truth"] for row in records if row["model_version"] == version][-PERFORMANCE_WINDOW:]
         performance = {}
@@ -56,30 +89,34 @@ class Policy:
         baseline = manifest.get("validation_metrics", {}).get("validation", {}).get("brier")
         degradation = bool(performance and (abs(performance["mean_error"]) >= BIAS or
                            (baseline is not None and performance["brier"] >= baseline + BRIER_DEGRADATION)))
-        detected = distribution_shift or degradation
+        detected = distribution_shift or skew_shift or degradation
         with self.lock, self.store.transaction() as db:
             flags = self.store.get("drift_episode", {}, db=db)
             distribution = distribution_shift if shifts else flags.get("distribution", False)
+            skew_flag = skew_shift if skewness else flags.get("volume_skew", False)
             performance_flag = degradation if performance else flags.get("performance", False)
             jobs = self.store.get("training_jobs", [], db=db)
             new = ((distribution_shift and not flags.get("distribution")) or
+                   (skew_shift and not flags.get("volume_skew")) or
                    (degradation and not flags.get("performance")))
             actionable = new and not any(job["event_id"] == event_id for job in jobs)
-            outcome = "DETECTED" if detected else ("CLEAR" if shifts or performance else "UNASSESSABLE")
-            details = dict(actionable=actionable, shifts=shifts, window=RECENT, statistic_threshold=SHIFT,
+            outcome = "DETECTED" if detected else ("CLEAR" if shifts or skewness or performance else "UNASSESSABLE")
+            details = dict(actionable=actionable, shifts=shifts, volume_skew=skewness, window=RECENT, statistic_threshold=SHIFT,
                            p_threshold=SHIFT_P, matured_n=len(errors), matured_min=PERFORMANCE_MIN,
                            matured_window=PERFORMANCE_WINDOW, performance=performance, bias_threshold=BIAS,
                            brier_delta=BRIER_DEGRADATION, reference_brier=baseline)
             self.store.put("last_action", "DRIFT_CHECK", db=db)
             trigger = self.store.event(event_id, "DRIFT_CHECK", outcome, version, details, db=db)
             if actionable:
-                jobs.append({"event_id": event_id, "trigger_evidence_id": trigger, "state": "PENDING"})
+                jobs.append({"event_id": event_id, "trigger_evidence_id": trigger, "trigger_as_of": bars[-1]["date"],
+                             "state": "PENDING"})
                 self.store.event(event_id, "RETRAIN_REQUESTED", "QUEUED", version,
                                  {"trigger_evidence_id": trigger, "data_version": canonical_hash(bars),
                                   "label_cutoff": bars[-1]["date"]}, db=db)
                 self.store.put("last_action", "RETRAIN_REQUESTED", db=db)
                 self.store.put("training_jobs", jobs, db=db)
-            self.store.put("drift_episode", {"distribution": distribution, "performance": performance_flag}, db=db)
+            self.store.put("drift_episode", {"distribution": distribution, "volume_skew": skew_flag,
+                                            "performance": performance_flag}, db=db)
         return detected
 
     def run(self, stop):
@@ -90,14 +127,20 @@ class Policy:
                 LOG.exception("Retraining worker could not process its queue")
             stop.wait(.4)
 
+    def snapshot_allows_adaptation(self):
+        inspection = self.store.get("market_snapshot")
+        return inspection is None or inspection["quality"] == "VALID"
+
     def work_once(self):
         with self.lock:
+            if not self.snapshot_allows_adaptation():
+                return
+            bars = self.store.get("history", [])
             jobs = self.store.get("training_jobs", [])
             job = next((row for row in jobs if row["state"] == "PROMOTING"), None)
         if job is not None:
             self.finish_promotion(job)
             return
-        bars = self.store.get("history", [])
         incumbent, serving = self.registry.serving()
         if not bars or incumbent is None:
             return
@@ -113,17 +156,24 @@ class Policy:
         try:
             data = labeled(features(bars))
             fresh = data[data.index > incumbent["trained_through"]]
+            trigger_as_of = job.get("trigger_as_of")
+            if trigger_as_of:
+                fresh = fresh[fresh.index >= trigger_as_of]
             validation = fresh.tail(VALIDATION_MIN)
             start = validation.index[0] if len(validation) else ""
             train = data[data.label_date < start].tail(TRAIN_WINDOW)
+            new_fit_rows = int((train.index >= trigger_as_of).sum()) if trigger_as_of else None
             if (len(validation) < VALIDATION_MIN or validation.label.nunique() < 2 or
-                    len(train) < TRAIN_MIN or train.label.nunique() < 2):
+                    len(train) < TRAIN_MIN or train.label.nunique() < 2 or
+                    (new_fit_rows is not None and new_fit_rows < POST_TRIGGER_FIT_MIN)):
                 if job["state"] != "BLOCKED":
                     self.trace(event, "TRAIN", "BLOCKED", version, **expected, validation_rows=len(validation),
-                               training_rows=len(train), required_validation=VALIDATION_MIN, required_training=TRAIN_MIN)
+                               training_rows=len(train), required_validation=VALIDATION_MIN, required_training=TRAIN_MIN,
+                               post_trigger_fit_rows=new_fit_rows, required_post_trigger_fit=POST_TRIGGER_FIT_MIN)
                 self.complete(job, "BLOCKED", list(head))
                 return
-            self.trace(event, "TRAIN", "STARTED", version, **expected, fit_through=train.label_date.max())
+            self.trace(event, "TRAIN", "STARTED", version, **expected, fit_through=train.label_date.max(),
+                       post_trigger_fit_rows=new_fit_rows)
             family = incumbent["family"]
             candidate = fit(family, train)
             candidate_p = probabilities(candidate, validation)
@@ -158,10 +208,13 @@ class Policy:
         manifest = job["candidate"]
         trigger = job["trigger_evidence_id"]
         try:
-            self.registry.promote(manifest)
-            actual, _ = self.registry.serving()
-            if actual is None or actual["model_sha256"] != manifest["model_sha256"]:
-                raise ValueError("verified candidate is not serving")
+            with self.lock:
+                if not self.snapshot_allows_adaptation():
+                    return
+                self.registry.promote(manifest)
+                actual, _ = self.registry.serving()
+                if actual is None or actual["model_sha256"] != manifest["model_sha256"]:
+                    raise ValueError("verified candidate is not serving")
         except (OSError, ValueError) as error:
             self.trace(job["event_id"], "TRAIN", "FAILED", job["incumbent_version"],
                        error=type(error).__name__, trigger_evidence_id=trigger,

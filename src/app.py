@@ -31,6 +31,7 @@ class Metrics:
             accepted = Counter(payload["status"] for payload in self.store.accepted_predictions())
             checks = Counter()
             assessment = DRIFT_ASSESSMENT["UNASSESSABLE"]
+            volume_skew = {}
             for row in db.execute("SELECT value FROM trace ORDER BY seq"):
                 record = json.loads(row[0])
                 if (record["roll_no"], record["session_id"]) != self.store.identity:
@@ -39,6 +40,7 @@ class Metrics:
                 checks[action, outcome] += 1
                 if action == "DRIFT_CHECK":
                     assessment = DRIFT_ASSESSMENT.get(outcome, DRIFT_ASSESSMENT["UNASSESSABLE"])
+                    volume_skew = record["details"].get("volume_skew", {})
             failures = sum(1 for row in db.execute("SELECT payload FROM attempts WHERE kind='prediction' AND error IS NOT NULL")
                            if ((payload := json.loads(row[0]))["roll_no"], payload["session_id"]) == self.store.identity)
             latencies = [row[0] for row in db.execute(
@@ -53,6 +55,12 @@ class Metrics:
                                 value=int(self.store.get("drift_detected", False)))
         yield GaugeMetricFamily("nvda_drift_assessment", "Latest drift assessment: 0 clear, 1 flagged, 2 unassessed",
                                 value=assessment)
+        if volume_skew:
+            shape = GaugeMetricFamily("nvda_volume_skewness", "Adjusted skewness of valid volume windows",
+                                      labels=["statistic"])
+            for name in ("observed", "reference_median", "reference_low", "reference_high"):
+                shape.add_metric([name], volume_skew[name])
+            yield shape
         retrains = CounterMetricFamily("nvda_model_retrains", "Retraining outcomes", labels=["outcome"])
         for label, key in (("promoted", ("PROMOTE", "SERVING")), ("rejected", ("REJECT", "REJECTED")),
                            ("failed", ("TRAIN", "FAILED"))):
@@ -153,6 +161,13 @@ def make_app(config=None):
                 "state": store.get("state", "OFFLINE" if app.state.settings.mode == "offline" else "STARTING"),
                 "last_action": store.get("last_action"), "model_version": manifest["model_version"] if manifest else None,
                 "drift_detected": store.get("drift_detected", False), "last_receipt_id": store.get("last_receipt_id")}
+
+    @app.get("/market/status")
+    def market_status():
+        store = app.state.store
+        snapshot = store.get("market_snapshot")
+        return {"mode": app.state.settings.mode, "session": store.get("market_session"),
+                "snapshot": snapshot, "adaptation_paused": bool(snapshot and snapshot["quality"] != "VALID")}
 
     @app.get("/metrics")
     def metrics():
