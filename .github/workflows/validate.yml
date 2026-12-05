@@ -26,9 +26,13 @@ jobs:
         run: bash scripts/check-nvda-compose.sh
       - name: Build application image
         run: |
+          cache_args=()
+          if docker image inspect nvda-market:local-smoke >/dev/null 2>&1; then
+            cache_args+=(--build-arg DEPENDENCY_CACHE_IMAGE=nvda-market:local-smoke)
+          fi
           docker build --build-arg "SOURCE_REVISION=$GITHUB_SHA" \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --tag "nvda-ci:$GITHUB_SHA" .
+            "${cache_args[@]}" --tag "nvda-ci:$GITHUB_SHA" .
       - name: Test built image
         run: |
           docker run --rm "nvda-ci:$GITHUB_SHA" uv pip check --system

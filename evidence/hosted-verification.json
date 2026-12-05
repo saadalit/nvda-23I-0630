@@ -1,0 +1,16 @@
+{
+  "service": "NVDA Market Intelligence",
+  "roll_no": "23I-0630",
+  "url": "https://nvda-32-236-233-113.sslip.io/docs",
+  "region": "ap-southeast-2",
+  "instance_type": "c7i-flex.large",
+  "aws_plan": "FREE",
+  "verified_at_utc": "2026-12-05T06:02:56Z",
+  "scheduled_termination_utc": "2026-12-12T06:02:56Z",
+  "https_unauthenticated_http_status": 401,
+  "https_authenticated_health": {"status": "ok", "roll_no": "23I-0630"},
+  "https_authenticated_ready": {"ready": true, "model_version": "nvda-2018-02-07-b625f128d0ec"},
+  "mode": "offline",
+  "normalized_csv_sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
+  "disk_erased_on_termination": true
+}

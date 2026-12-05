@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "predictions_accepted": ["PREDICTED", "ABSTAINED"],
+  "drift_checks": 2,
+  "final_labels_matured": 1,
+  "model_version": "nvda-2018-02-07-0fbcfe89531b",
+  "model_sha256": "0fbcfe89531b06c70ac2caa77b17667c92f786257039d07c84544c2eda5fb27f",
+  "restart": {"status": "PASS", "recovered_receipt": "fixture-test-2"},
+  "slack": {
+    "completed_requests": 2,
+    "failed_requests": 0,
+    "route": "Prometheus rule → Alertmanager → approved Slack webhook",
+    "alert": "NVDASlackDeliveryTest"
+  }
+}
