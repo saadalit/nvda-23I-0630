@@ -1,82 +1,132 @@
 # Engineering decisions
 
-## Data and modeling
+This record explains the choices behind the submitted service, how they were
+verified, and where the evidence limits the claims.
 
-The local file contains multiple tickers. Filter NVDA with `Name` before applying the six-field contract. Preserve original bytes and use the supplied adjustment basis. XNYS sessions identify actual gaps without treating weekends or holidays as missing. The next session label cannot cross a missing bar. The production target date always comes from the instructor response.
+## 1. Data contract and model
 
-Use five features derived from completed bars and compare regularized logistic regression with a small histogram gradient boosting model. Choose using expanding chronological folds, dropping boundary labels whose observation crosses the split. Keep a final 20% holdout for reporting. For the full snapshot the tree won cross-validation by a narrow margin (Brier 0.24772 versus 0.24796). On the untouched 250-row holdout, it scored Brier 0.25996 versus 0.25078 for the causal baseline, accuracy 0.508, balanced accuracy 0.47950 and coverage 1.0. The initial snapshot independently selected logistic regression and scored Brier 0.24691 versus 0.24684. The model emits a probability with modest historical support and no implied trading return.
+**Decision.** Use the supplied price-adjustment basis and normalize development
+data to NVDA only. Two DVC snapshots contain 1,000 and 1,259 rows. The private
+repository packages the DVC objects so collaborators can retrieve them with
+repository access. The source multi-stock CSV and private replay snapshots
+stay outside Git.
 
-## Adaptation and serving
+**Why.** A completed exchange session is the unit of observation. NYSE calendar
+validation distinguishes holidays from a missing session inside the replay
+window. The service validates ordering, duplicate dates, OHLC consistency,
+prices, and volume before using a snapshot. The label is one if the next valid
+session closes higher and zero if it closes lower or ties. The label cannot
+cross a missing session. The instructor API supplies the target date.
 
-Compare the last 25 complete vectors with up to 250 stored training observations using KS tests on single-day returns, trailing volatility and relative log volume. Actionable input drift requires KS â‰¥ 0.40 and p â‰¤ 0.01 for any monitored feature. This combination requires a sizable empirical distribution shift while filtering small-sample noise. Monitor up to 30 matured outcomes for the current model, with a minimum of 12. Flag absolute mean probability error â‰¥ 0.20 or Brier degradation â‰¥ 0.08 relative to its validation score. These are operational heuristics with correlated inputs and small samples, so the quality gate makes the deployment decision.
+**Features.** One- and five-session returns, intraday range, rolling volatility,
+and relative log volume are calculated from completed observations. Raw
+volume skewness is a separate monitoring signal.
 
-Deduplicate episodes, and retain blocked jobs until new authoritative history arrives. Candidate and incumbent are evaluated on the same 12 completed labeled examples strictly after the incumbent's fitting cutoff. Require both classes in the validation and training sets, at least 80 past-only fitting rows, verified serialization, and an absolute Brier improvement of at least 0.002. Fit on up to 160 recent training rows to adapt to changing conditions. A short replay can detect a shift and record blocked training before enough new labels are observable. MLflow tracks rejected as well as promoted artifacts. An atomic serving pointer with a previous artifact supports recovery without overwriting the incumbent.
+## 2. Evaluation and release model
 
-The real historical audit showed 68 flagged windows among 257 consecutive observations. It rejected the first candidate because its Brier loss grew from 0.2660 to 0.2682. Consecutive windows overlap and no ground-truth drift labels exist, so this count is neither an independent test nor a false-positive rate. The end-to-end controlled scenario covers the complementary case where the gate passes. A promotion in flight is persisted before switching the serving pointer, so recovery can finish reporting a serving change after interruption.
+Compare regularized logistic regression with shallow histogram gradient
+boosting. Use expanding chronological folds and purge labels whose target
+crosses into the validation period. Keep the final 20% of eligible history
+for reporting. Brier loss is the main criterion because the endpoint delivers
+a probability to its caller. Report accuracy, balanced accuracy, and coverage
+alongside it.
 
-## Operations, risks and verification
+| Historical check | Result |
+|---|---|
+| Full-data development selection | Tree Brier 0.24772. Logistic Brier 0.24796. |
+| Original 250-session holdout | Tree Brier 0.25996. Causal baseline Brier 0.25078. |
+| Holdout classification and coverage | Accuracy 0.508, balanced accuracy 0.47950, coverage 1.0. |
+| Initial 1,000-row snapshot | Logistic Brier 0.24691. Baseline Brier 0.24684. |
 
-Use a policy agent with explicit tool actions instead of an external LLM dependency. A single poller persists exact wire payloads and receipts in SQLite. Prediction traffic has separate execution from evidence and candidate training. Keep the raw snapshot, immutable payload, and serialized model digest for audit. Pending acknowledgements recover via an identical retry. Invalid snapshots produce explicit abstentions and can be repaired by later authoritative windows.
+The tree remains the archived grading artifact. Its small development
+advantage did not transfer to the historical holdout. The artifact is pinned
+by digest and a fixed inference example. [Model manifest](evidence/model-manifest.json)
 
-The owner approved sharing both normalized NVDA snapshots with collaborators in the private repository. A DVC file remote backed by two small Git objects gives collaborators reproducible pulls with ordinary repository access. The original multi-stock CSV, raw replay observations, model binaries, and runtime credentials remain outside Git. The application image excludes all data objects.
+A follow-up experiment used only the earlier 1,000-row snapshot, with
+three disjoint chronological validation folds. Logistic regression beat the
+tree in all three folds and the rolling baseline in two. In 19 sensitivity
+windows, two challengers passed the 12-label gate and both lost to the fixed
+incumbent on the following 12 labels. This supports caution about short
+promotion gates. The experiment leaves the reported holdout intact and makes
+no private replay skill claim. [Model study](evidence/model-sensitivity.json)
 
-GitHub Actions validates the same app image it publishes. Local Compose is the deployment and uses a distinct project and host monitoring ports to coexist with the preparation environment. The readiness gate includes artifact verification. Live coverage and probability skill remain unknown until instructor replay.
+## 3. Replay and receipt integrity
 
-After FINISHED, only previously attempted prediction payloads are eligible for receipt recovery. Use the announced evidence cutoff as the local recovery bound because the specification gives no separate recovery duration. If no cutoff is announced, use ten minutes from observed FINISHED. Record unresolved IDs at expiry.
+**URL-only setup.** The written brief describes a token and session override.
+The instructor's later clarification says only `MARKET_API_URL` will be
+provided. The service therefore selects replay when the URL is set and
+`DATA_MODE` is blank. It reads the session ID from the first valid
+`GET /v1/session` response and scopes all pending payloads and receipts to
+that session. Later mismatches stop delivery until the expected session
+returns. Restarting discovers the session again before recovering its outbox.
 
-## Follow-up evaluation protocol
+**Compatibility.** When supplied, `SESSION_ID` acts as a pin and
+`MARKET_API_TOKEN` enables bearer authentication. The ordinary URL-only
+configuration sends no authorization header. Plain HTTP is supported for
+tokenless instructor lab endpoints. Bearer tokens require HTTPS outside the
+local mock. An explicit `DATA_MODE=offline` prevents replay traffic.
 
-Use only the 1,000-row DVC snapshot for the follow-up model comparison. The
-later published 250-row holdout has already been reported and is excluded.
-Fit the existing models on expanding prefixes ending before the next fold's
-first feature date, and evaluate three disjoint chronological validation folds
-covering 50–65%, 65–80%, and 80–100% of eligible development rows. Compare
-against the prior 60 known labels clipped to [0.05, 0.95]. Report per-fold
-coverage, class balance, calibration bins and paired Brier differences.
+**Delivery.** Persist each exact prediction before POST, and keep the stored
+payload and receipt together in SQLite. A timeout, transient failure, or lost
+acknowledgement retries the identical request. A conflict or invalid request
+records its disposition. The independent evidence sender keeps evidence
+delivery out of the forecast deadline path. After `FINISHED`, only already
+attempted predictions qualify for receipt recovery. Use the announced evidence
+cutoff, or ten minutes after observed `FINISHED` when no cutoff was announced.
+Unresolved acknowledgements are recorded at expiry.
 
-For the promotion study, use fixed 12-label evaluation windows at a 25-session
-stride. Train both versions on disjoint prior data, use the existing
-80–160-row candidate limits and 0.002 Brier gate, and compare continuing
-performance over the next 12 labels. The reference incumbent is deliberately
-fixed throughout this sensitivity study. Separately count distinct KS episodes
-on real development data and measure detection delay on a deterministic
-volatility shock.
+**Data quality.** Archive the received snapshot before validation. Missing
+values, duplicate sessions, or interior trading-session gaps produce
+`INVALID_DATA` with drift `UNASSESSABLE`. The existing model stays deployed.
+New training and promotion wait while snapshot quality is pending or invalid.
+A later authoritative snapshot can repair prior bars.
 
-The development study favored logistic Brier loss over the tree in all three
-folds and over the baseline in two. Both candidates that passed the 12-label
-gate subsequently scored worse than the fixed incumbent on the next 12 labels.
-The study flagged 346 overlapping windows across 13 distinct episodes and the
-deterministic volatility shock was detected after nine sessions. These exploratory
-results motivate a larger or repeated gate assessment before any future policy
-change. The original 250-row holdout result and grading artifact are retained.
-The study records all 19 candidate decisions, including 17 failures to pass.
-See [the tracked study export](evidence/model-sensitivity.json).
+## 4. Drift, retraining, and promotion
 
+| Signal | Reference and threshold |
+|---|---|
+| Input distribution | KS tests on one-session returns, volatility, and relative log volume. Compare the last 25 complete vectors with up to 250 archived fitting observations. A feature flags when KS is at least 0.40 and p is at most 0.01. |
+| Raw volume skewness | Compare adjusted Fisher-Pearson skewness over 25 sessions with the 5th to 95th percentile band of same-length reference windows. Require at least 100 reference volumes. Flag a score outside the band when its absolute difference from the reference median is at least 1.0. |
+| Matured performance | Use up to 30 matured outcomes for the serving version, with a minimum of 12. Flag absolute mean probability error of at least 0.20 or Brier degradation of at least 0.08 above validation. |
 
-## Instructor feedback on volume skew and bad data
+Constant volume windows contribute a zero skew score. Older model manifests
+reconstruct the reference through the original training cutoff. Overlapping
+windows make these empirical alarms, and the quality gate controls promotion.
+The skew test on the initial DVC snapshot recorded a score of 1.77 and no
+alert. Injecting one volume spike in memory increased it to 5.00 and triggered
+drift. [Volume-skew evidence](evidence/volume-skew-check.json)
 
-While replay runs, GET /v1/session supplies the phase, deadline and next
-exchange session. GET /v1/bars supplies current and preceding completed
-OHLCV bars. /market/status exposes that inspection state and shows whether
-adaptation is paused. Dates come from the server. A future volume or close
-is never present at prediction time.
+A new actionable episode, its evidence, and the training job commit together.
+The worker waits for both classes, at least 80 training rows, at least five
+matured fitting rows from trigger day onward, and 12 later validation labels.
+It fits on up to 160 recent rows. The candidate must improve Brier by at least
+0.002 over the incumbent on the same validation rows. MLflow stores candidate
+metrics and artifacts. A passing model is reloaded, hash-checked, and activated
+through an atomic pointer. The prior verified artifact supports fallback.
 
-For each valid replay snapshot, compare adjusted Fisher?Pearson skewness of
-the most recent 25 raw volume observations with same-length windows from up
-to 250 volumes used in fitting. Make the check only with at least 100
-reference observations. A new episode requires the observed score to leave
-the reference's 5th?95th percentile band and differ from its median by at
-least 1.0. Overlapping windows make this an empirical alarm, not a
-significance test. Constant windows use zero as the shape signal. Older
-artifacts reconstruct the reference only through the original fitting
-cutoff and report that source in the trace. The other drift and performance
-tests still run independently.
+The historical audit recorded one concrete rejection, with candidate Brier
+0.2682 versus incumbent 0.2660. The controlled listener test exercises the
+other path, including a blocked job, invalid snapshot, repaired input, and
+a later forecast served with the promoted artifact.
+[Historical audit](evidence/historical-nvda-drift.json) Â· [Lifecycle test](tests/test_lifecycle_replay.py)
 
-A new trigger queues an automatic MLflow candidate. Training requires at
-least five matured fitting rows from the trigger session onward, in addition
-to the existing 80 training examples and twelve later validation examples.
-Candidate and incumbent are compared on the same held-out rows. Promotion
-requires improved Brier loss by at least 0.002. An invalid or pending
-snapshot pauses new training and promotion while preserving the incumbent.
-Missing values and interior exchange-session gaps trigger INVALID_DATA
-abstention, archive the received snapshot, and leave drift unassessed.
+## 5. Deployment, evidence, and corrections
+
+| Choice | Rationale and verification |
+|---|---|
+| One Compose replay listener | Avoid duplicate forecasts from multiple workers. Keep SQLite, snapshots, the serving pointer, MLflow, and monitoring state on persistent volumes. |
+| Self-hosted CI and private GHCR | Verify a clean DVC pull, dependencies, image tests, and cold readiness before publishing the same tested image by SHA. |
+| Prometheus, Grafana, and Slack | Scrape runtime outcomes and skewness. Provision a matching dashboard. A labeled firing/resolved test verified the Slack route. |
+| Optional Airflow and Kubernetes | Airflow checks the exact serving run and artifact. The Kubernetes bonus demonstrates probes and offline inspection scaling without additional replay listeners. |
+| Direct instructor inspection | The hosted landing page shows readiness and endpoint links. The separate POST demo is for browser sample requests. The instructor's Market API URL belongs in the deployment environment. |
+
+An earlier design put the POST destination prompt on the hosted landing page.
+The instructor clarified that the evaluator should go straight to the student's
+service and that the student configures the upstream URL. The landing page and
+replay startup were updated accordingly. A separate CI permissions failure
+showed that the host runner account could not read the built test package.
+CI now keeps the image user and mounts explicit readable verification fixtures.
+
+The [evidence index](evidence/README.md) distinguishes real historical data,
+mock replay results, hosted verification, and experiments. Private replay
+receipts and live grading scores depend on the instructor's session.
