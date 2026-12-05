@@ -11,7 +11,7 @@ services:
     restart: unless-stopped
     environment:
       ROLL_NO: ${ROLL_NO:-23I-0630}
-      DATA_MODE: ${DATA_MODE:-offline}
+      DATA_MODE: ${DATA_MODE:-}
       DATASET_PATH: ${DATASET_PATH:-/data/nvda.csv}
       MARKET_API_URL: ${MARKET_API_URL:-}
       MARKET_API_TOKEN: ${MARKET_API_TOKEN:-}

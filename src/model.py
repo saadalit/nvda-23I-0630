@@ -190,12 +190,19 @@ def main():
     evidence.mkdir(parents=True, exist_ok=True)
     tracking = os.getenv("MLFLOW_TRACKING_URI", f"sqlite:///{(evidence / 'mlflow.db').resolve()}")
     registry = Registry(evidence)
-    if os.getenv("DATA_MODE") == "replay":
-        from src.replay import Config
+    from src.replay import Config
+
+    config = Config.load()
+    if config.mode == "replay":
         from src.store import Store
 
-        config = Config.load()
-        bars = Store(evidence, config.roll_no, config.session).get("history")
+        store = Store(evidence, config.roll_no, config.session)
+        if not config.session:
+            binding = store.get("market_session_binding", {})
+            if binding.get("url") != config.url:
+                parser.error("no session has been discovered for MARKET_API_URL")
+            store.bind_market_session(config.url, binding["session_id"])
+        bars = store.get("history")
         if not bars:
             parser.error("no validated replay history has been observed")
         frame = features(bars)

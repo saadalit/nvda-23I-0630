@@ -4,7 +4,7 @@ import json
 import math
 import os
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -32,23 +32,23 @@ class Config:
 
     @classmethod
     def load(cls):
-        value = cls(os.getenv("ROLL_NO", "23I-0630"), os.getenv("DATA_MODE", "offline"),
+        base_url = os.getenv("MARKET_API_URL", "").strip().rstrip("/").removesuffix("/v1")
+        mode = os.getenv("DATA_MODE", "").strip() or ("replay" if base_url else "offline")
+        value = cls(os.getenv("ROLL_NO", "23I-0630"), mode,
                     Path(os.getenv("DATASET_PATH", "/data/nvda.csv")), Path(os.getenv("EVIDENCE_PATH", "/evidence")),
-                    os.getenv("MARKET_API_URL", "").rstrip("/"), os.getenv("MARKET_API_TOKEN", ""),
-                    os.getenv("SESSION_ID", ""), float(os.getenv("POLL_SECONDS", "5")),
+                    base_url, os.getenv("MARKET_API_TOKEN", "").strip(),
+                    os.getenv("SESSION_ID", "").strip(), float(os.getenv("POLL_SECONDS", "5")),
                     int(os.getenv("BARS_LIMIT", "750")), os.getenv("EVIDENCE_DEADLINE_UTC", ""))
         if value.mode not in ("offline", "replay") or not value.roll_no.strip():
             raise ValueError("set valid DATA_MODE and ROLL_NO")
         if not math.isfinite(value.poll) or value.poll <= 0 or not 1 <= value.limit <= 1500:
             raise ValueError("invalid POLL_SECONDS or BARS_LIMIT")
-        if value.mode == "replay" and not (value.url and value.token and value.session and os.getenv("ROLL_NO")):
-            raise ValueError("replay requires ROLL_NO, MARKET_API_URL, MARKET_API_TOKEN and SESSION_ID")
         if value.mode == "replay":
             url = httpx.URL(value.url)
-            if not url.host or url.userinfo or url.query or url.fragment or url.path not in ("", "/"):
-                raise ValueError("MARKET_API_URL must be a base URL without credentials or path")
-            if url.scheme != "https" and (url.scheme != "http" or url.host not in ("localhost", "127.0.0.1", "mock")):
-                raise ValueError("MARKET_API_URL requires HTTPS outside local development")
+            if url.scheme not in ("http", "https") or not url.host or url.userinfo or url.query or url.fragment:
+                raise ValueError("replay requires an HTTP(S) MARKET_API_URL without embedded credentials, query or fragment")
+            if value.token and url.scheme == "http" and url.host not in ("localhost", "127.0.0.1", "mock"):
+                raise ValueError("MARKET_API_TOKEN requires HTTPS outside local development")
         return value
 
 
@@ -85,18 +85,27 @@ def envelope(config, event, manifest, sha, drift, probability=None, reason="OK")
 class Listener:
     def __init__(self, config, store, registry, history, policy=None, transport=None):
         self.config, self.store, self.registry = config, store, registry
-        self.history = store.get("history", history)
+        self.history = history
         self.policy = policy
         self.stop = Event()
         self.finished = Event()
-        self.client = httpx.Client(base_url=config.url, headers={"Authorization": f"Bearer {config.token}"},
+        self.session_ready = Event()
+        headers = {"Authorization": f"Bearer {config.token}"} if config.token else {}
+        self.client = httpx.Client(base_url=config.url, headers=headers,
                                    transport=transport, timeout=5, follow_redirects=False)
+        self.poll = config.poll
+        self.restore_session_state()
+        if self.finished.is_set():
+            self.session_ready.set()
+
+    def restore_session_state(self):
+        store = self.store
+        self.history = store.get("history", self.history)
         if store.get("replay_finished"):
             self.finished.set()
         self.server_offset = store.get("market_clock_offset", 0.0)
         self.evidence_cutoff = store.get("evidence_cutoff")
-        self.poll = config.poll
-        self.error_until = store.get("market_poll_retry_at", 0.0)
+        self.error_until = store.get("market_poll_retry_at", 0.0) if self.config.session else 0.0
 
     def now(self):
         return time() + self.server_offset
@@ -129,6 +138,8 @@ class Listener:
 
     def flush_evidence(self):
         while not self.stop.is_set():
+            if not self.session_ready.wait(.25):
+                continue
             if self.evidence_cutoff is not None and self.now() >= self.evidence_cutoff:
                 break
             for item in self.store.pending("evidence"):
@@ -146,23 +157,39 @@ class Listener:
         response = self.client.get("/v1/session")
         if response.status_code in (401, 403, 429, 503):
             self.error_until = self.now() + retry_after(response, self.now(), self.poll)
-            self.store.put("market_poll_retry_at", self.error_until)
+            if self.config.session:
+                self.store.put("market_poll_retry_at", self.error_until)
             self.trace(None, "ERROR", "SESSION_HTTP_ERROR", http_status=response.status_code)
             return
         response.raise_for_status()
+        event = response.json()
+        phase = event["phase"]
+        session_id = event.get("session_id")
+        if (not isinstance(session_id, str) or not session_id.strip() or
+                event["symbol"] != "NVDA" or event["mode"] != "REPLAY" or
+                phase not in ("WAITING", "OPEN", "CLOSED", "FINISHED")):
+            raise ValueError("unexpected replay identity")
+        if self.config.session and session_id != self.config.session:
+            self.session_ready.clear()
+            self.trace(None, "ERROR", "SESSION_ID_MISMATCH")
+            return
+        if not self.config.session:
+            self.store.bind_market_session(self.config.url, session_id)
+            self.config = replace(self.config, session=session_id)
+            self.restore_session_state()
         if "Date" in response.headers:
             self.server_offset = parsedate_to_datetime(response.headers["Date"]).timestamp() - time()
             self.store.put("market_clock_offset", self.server_offset)
-        event = response.json()
-        phase = event["phase"]
-        if event["session_id"] != self.config.session or event["symbol"] != "NVDA" or event["mode"] != "REPLAY":
-            raise ValueError("unexpected replay identity")
         interval = event.get("poll_seconds")
         if type(interval) in (int, float) and math.isfinite(interval) and interval > 0:
             self.poll = interval
         if event.get("evidence_deadline_utc") or self.config.evidence_deadline:
             self.evidence_cutoff = epoch(event.get("evidence_deadline_utc") or self.config.evidence_deadline)
             self.store.put("evidence_cutoff", self.evidence_cutoff)
+        self.session_ready.set()
+        if self.finished.is_set():
+            self.recover_finished()
+            return
         self.store.put("state", phase)
         if phase in ("OPEN", "CLOSED"):
             try:
@@ -173,7 +200,7 @@ class Listener:
                 return
             self.store.put("last_event_id", event["event_id"])
         self.store.put("market_session", {key: event.get(key) for key in
-                                         ("phase", "event_id", "as_of", "next_session", "deadline_utc")})
+                                         ("session_id", "phase", "event_id", "as_of", "next_session", "deadline_utc")})
         if phase == "WAITING":
             return
         if phase == "FINISHED":
@@ -186,8 +213,6 @@ class Listener:
             self.finished.set()
             self.recover_finished()
             return
-        if phase not in ("OPEN", "CLOSED"):
-            raise ValueError("unknown phase")
         event_id = event["event_id"]
         for earlier in self.store.pending("prediction"):
             if earlier["id"] != event_id and self.store.latest_event_attempt(earlier["id"]):

@@ -68,6 +68,13 @@ class Store:
                 return self.put(key, value, db=db)
         db.execute("INSERT OR REPLACE INTO state VALUES (?,?,?,?)", (*self.identity, key, compact(value)))
 
+    def bind_market_session(self, url, session_id):
+        roll, current = self.identity
+        if current and current != session_id:
+            raise ValueError("a running listener cannot switch replay sessions")
+        self.put("market_session_binding", {"url": url, "session_id": session_id})
+        self.identity = (roll, session_id)
+
     def snapshot(self, raw):
         sha = digest(raw)
         path = self.root / "snapshots" / f"{sha}.json"
@@ -90,7 +97,7 @@ class Store:
         db.execute("INSERT INTO trace(value) VALUES (?)", (compact(record),))
         if session:
             db.execute("INSERT INTO outbound(kind,roll,session,id,payload) VALUES ('evidence',?,?,?,?)",
-                       (*self.identity, evidence_id, payload))
+                       (roll, session, evidence_id, payload))
         return evidence_id
 
     def prediction(self, payload, deadline):
