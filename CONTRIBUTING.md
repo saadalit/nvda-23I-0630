@@ -16,9 +16,18 @@ docker compose exec -T app python -m pytest -q -o cache_dir=/tmp/pytest_cache
 
 Use focused commits, add observed checks and outstanding work to `progress.md`, then push the branch and open a pull request in the private repo. Same-repository pushes and pull requests run on the repo-owned self-hosted runner. A queued job can mean the runner is offline. An administrator starts or registers the runner with `bash scripts/setup-ci-runner.sh`. Contributors can run all checks locally with the commands above.
 
-The default Compose startup is offline. Use the documented mock for replay features, including delayed labels, operational evidence, and retraining. The instructor supplies real replay credentials separately. Keep the private `.env`, Slack webhook, runtime snapshots, credentials, and model files out of Git.
+Compose starts offline when no Market API URL is set. Use the documented
+mock for replay features, including delayed labels, operational evidence, and
+retraining. The instructor supplies the Market API URL for live replay.
+Keep the private `.env`, Slack webhook, raw replay snapshots, and runtime model
+files out of Git.
 
-See [snapshot maintenance](data/SNAPSHOTS.md) when changing versioned development data. Run [the historical drift audit](README.md#replay-and-operational-checks), the optional Airflow audit, or the Kubernetes check when changes affect those components. The private repository contains only the normalized NVDA snapshot objects.
+See [snapshot maintenance](data/SNAPSHOTS.md) when changing versioned
+development data. Run the [local replay rehearsal](README.md#rehearse-locally),
+the [historical drift audit](scripts/verify-historical-drift.py), Airflow, or
+the Kubernetes check when changes affect those components. The private
+repository packages the normalized snapshots and the grading model as DVC
+objects.
 
 ### Verify the exact archived grading model
 
@@ -27,7 +36,12 @@ NVDA release image. Set `NVDA_RELEASE_IMAGE` to your locally built tag or the
 published image digest.
 
 ```sh
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/checkout:ro" --workdir /checkout -e PYTHONPATH=/app "$NVDA_RELEASE_IMAGE" python grading/verify.py
+verification=$(mktemp -d)
+cp --parents grading/model.joblib grading/manifest.json grading/verification.json \
+  grading/verify.py requirements-app.lock data/nvda.csv "$verification"
+chmod -R a+rX "$verification"
+docker run --rm -v "$verification:/checkout:ro" --workdir /checkout \
+  -e PYTHONPATH=/app "$NVDA_RELEASE_IMAGE" python grading/verify.py
 ```
 
 The check verifies the artifact and canonical input SHA-256 and reproduces the

@@ -1,7 +1,7 @@
 {
   "collaborator_artifact": "grading/model.joblib.dvc",
   "collaborator_verifier": "grading/verify.py",
-  "model_path": "evidence/runtime/models/nvda-2018-02-07-0fbcfe89531b.joblib",
+  "model_path": "grading/model.joblib",
   "model_version": "nvda-2018-02-07-0fbcfe89531b",
   "model_sha256": "0fbcfe89531b06c70ac2caa77b17667c92f786257039d07c84544c2eda5fb27f",
   "trained_through": "2018-02-07",
@@ -11,6 +11,7 @@
   "dvc_pointer": "data/nvda.csv.dvc",
   "mlflow_run_id": "4e8ec7bd441149418a19a2ba52a74e5f",
   "initial_snapshot_mlflow_run_id": "0239e57b03ca475aba113ae1c62b39bf",
+  "mlflow_run_export": "evidence/mlflow-runs.json",
   "mlflow_tracking": "sqlite:///evidence/runtime/mlflow.db",
   "family": "tree",
   "validation_metrics": {

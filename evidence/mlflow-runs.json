@@ -1,0 +1,95 @@
+{
+  "source": "Original local MLflow SQLite tracking store",
+  "runs": [
+    {
+      "name": "nvda-2017-01-27-65067f355d96",
+      "status": "FINISHED",
+      "run_id": "0239e57b03ca475aba113ae1c62b39bf",
+      "parameters": {
+        "code_revision": "working-tree",
+        "data_sha256": "15b1bff775cbc0267c5cd64578bcde606fea220ff40acb47a87dcc4bc60af4b5",
+        "dvc_revision": "dvc:35b6b65e46f7de309d4ee415e2466e0c366645548f805c4f9d488989616e7312",
+        "family": "logistic",
+        "features": "return1,return5,range,volatility,relative_volume",
+        "logisticregression__C": "0.15",
+        "rows": "989",
+        "seed": "630",
+        "trained_through": "2017-01-27"
+      },
+      "metrics": {
+        "accuracy": 0.6060606060606061,
+        "balanced_accuracy": 0.5413105413105413,
+        "brier": 0.24691429603668202,
+        "n": 198.0
+      },
+      "model_sha256": "65067f355d966f44f64b99ab55fcdd51110d26933378ae28cc946786019ce4eb",
+      "validation": {
+        "selection_brier": {
+          "logistic": 0.25001776689186545,
+          "tree": 0.2510558662629917
+        },
+        "validation": {
+          "brier": 0.24691429603668202,
+          "accuracy": 0.6060606060606061,
+          "balanced_accuracy": 0.5413105413105413,
+          "n": 198
+        },
+        "baseline": {
+          "brier": 0.24683782267115598,
+          "accuracy": 0.5606060606060606,
+          "balanced_accuracy": 0.4914529914529915,
+          "n": 198
+        },
+        "holdout_start": "2016-04-15",
+        "holdout_end": "2017-01-26",
+        "coverage": 1.0
+      }
+    },
+    {
+      "name": "nvda-2018-02-07-0fbcfe89531b",
+      "status": "FINISHED",
+      "run_id": "4e8ec7bd441149418a19a2ba52a74e5f",
+      "parameters": {
+        "code_revision": "working-tree",
+        "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
+        "dvc_revision": "dvc:46787a5aa56461fe1ab61c04b9a2529e1aed4279c594c15862697cb99581b527",
+        "family": "tree",
+        "features": "return1,return5,range,volatility,relative_volume",
+        "l2_regularization": "10",
+        "max_iter": "50",
+        "max_leaf_nodes": "7",
+        "rows": "1248",
+        "seed": "630",
+        "trained_through": "2018-02-07"
+      },
+      "metrics": {
+        "accuracy": 0.508,
+        "balanced_accuracy": 0.4795041967597111,
+        "brier": 0.25996432323823443,
+        "n": 250.0
+      },
+      "model_sha256": "0fbcfe89531b06c70ac2caa77b17667c92f786257039d07c84544c2eda5fb27f",
+      "validation": {
+        "selection_brier": {
+          "logistic": 0.24795651453412038,
+          "tree": 0.24772220908951192
+        },
+        "validation": {
+          "brier": 0.25996432323823443,
+          "accuracy": 0.508,
+          "balanced_accuracy": 0.4795041967597111,
+          "n": 250
+        },
+        "baseline": {
+          "brier": 0.2507755555555556,
+          "accuracy": 0.536,
+          "balanced_accuracy": 0.48766998503481035,
+          "n": 250
+        },
+        "holdout_start": "2017-02-09",
+        "holdout_end": "2018-02-06",
+        "coverage": 1.0
+      }
+    }
+  ]
+}

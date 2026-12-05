@@ -1,0 +1,16 @@
+{
+  "predictions_accepted": [
+    "PREDICTED",
+    "ABSTAINED"
+  ],
+  "drift_checks": 2,
+  "final_labels_matured": 1,
+  "model_version": "nvda-2018-02-07-0fbcfe89531b",
+  "model_sha256": "0fbcfe89531b06c70ac2caa77b17667c92f786257039d07c84544c2eda5fb27f",
+  "status": "PASS",
+  "source_revision": "b479f46e4e77f464abca3f2a925befd363d07e0c",
+  "server_session_discovered": "local-fixture",
+  "configured_token": false,
+  "configured_session": false,
+  "restart_receipt_preserved": true
+}

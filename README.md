@@ -1,138 +1,185 @@
 # NVDA Market Intelligence
 
-An unattended research service that estimates the probability NVDA will close higher in the next exchange session. It uses completed OHLCV bars, keeps a verifiable record of each decision, and adapts to observed changes in input or matured performance.
+An unattended MLOps service for student **23I-0630**. Given the completed
+NVIDIA trading sessions visible through day t, it estimates the probability
+that NVDA will close higher on the next exchange session. The service records
+its inputs, model version, decision, and delivery receipt so each forecast can
+be reproduced and audited.
+
+[Start locally](#start-locally) · [Instructor replay](#instructor-replay) ·
+[System design](#system-design) · [Submission](#submission)
 
 ## Start locally
 
-Clone the private repository after accepting the GitHub invitation. Use Linux or WSL with Git, Docker Engine and Compose, and DVC 3.67.1 or `uvx`. Repository access includes the two normalized NVDA snapshots. See [the DVC instructions](data/SNAPSHOTS.md) for content hashes and how to update them.
-
-[Contributor setup](CONTRIBUTING.md) covers task branches, local checks and CI ownership. The [assessment audit](docs/assessment-audit.md) maps each tool to observed evidence.
+Use Linux or WSL with Git, Docker Compose, and DVC 3.67.1 through `uvx`.
+The private repository includes both normalized NVDA snapshots and the exact
+archived grading model through DVC.
 
 ```sh
 uvx --from dvc==3.67.1 dvc pull
 sha256sum -c data/SHA256SUMS
 test -f .env || cp .env.example .env
 docker compose up --build -d
-docker compose ps
-docker compose exec -T app python -m pytest -q
-docker compose exec -T app python -m src.model
+curl -fsS http://127.0.0.1:8000/ready
 ```
 
-The final two commands are the test and train entry points. An empty evidence volume trains and verifies the initial model automatically. Explicit offline training fits and installs an artifact. Explicit replay training reads currently visible validated history and logs a candidate. Scheduled replay promotion uses the autonomous gate. For a second MLflow snapshot run, mount/reconstruct `nvda-initial.csv` alongside the full snapshot and pass `--dataset /data/nvda-initial.csv` in a separate offline environment to avoid changing the release model.
+An empty evidence volume triggers initial training. Readiness returns HTTP
+503 until a verified model can be loaded. Leave `MARKET_API_URL` blank for
+offline work. Stop the services with `docker compose down` to retain evidence,
+tracking data, and monitoring volumes.
 
-| Service | Local URL |
+| Task | Command |
 |---|---|
-| Student API | [8000](http://127.0.0.1:8000/docs) |
-| MLflow | [15000](http://127.0.0.1:15000) |
-| Grafana | [13000](http://127.0.0.1:13000/d/nvda-market) |
-| Prometheus | [19090](http://127.0.0.1:19090/targets) |
-| Alertmanager | [19093](http://127.0.0.1:19093/#/alerts) |
+| Test inside the built app | `docker compose exec -T app python -m pytest -q` |
+| Train inside the built app | `docker compose exec -T app python -m src.model` |
+| Inspect containers | `docker compose ps` |
+| Copy model and replay evidence | `docker compose cp app:/evidence/. evidence/runtime/` |
 
-Grafana uses user `admin` and the private value of `GRAFANA_PASSWORD` when provided. The loopback ports differ from the [earlier preparation stack](PREPARATION.md). The `docker-compose.yml` file is retained for that stack and is used only via `-f docker-compose.yml`.
+In offline mode the training command fits and activates a model from the local
+CSV. In replay mode it logs a candidate from the currently validated history.
+During grading, the autonomous worker owns training and promotion. The
+[contributor guide](CONTRIBUTING.md) shows how to verify the exact archived
+artifact against the manifest rather than fit a replacement.
 
-The dashboard uses stat cards for session totals, a state timeline and latest-state card for drift, time series for latency and matured Brier loss, and a bar gauge for retraining outcomes. The drift panels distinguish clear, flagged and unassessed checks. The latency panel uses a 30-minute rolling window and hides P95 when there are fewer than approximately five observations. Run `python3 scripts/verify-monitoring.py --require-replay` after the local mock to exercise the provisioned Grafana panel queries against the running services.
+## Instructor replay
 
-## Replay and operational checks
+Put the instructor-provided address in the private `.env`.
 
-Set the keys in `.env.example` in your private `.env`. `ROLL_NO` is a string. For replay use `DATA_MODE=replay`, the instructor's HTTPS `MARKET_API_URL` base URL, `MARKET_API_TOKEN`, and `SESSION_ID`. Set `EVIDENCE_DEADLINE_UTC` if the instructor announces the cutoff separately from the session response. Server polling takes precedence over `POLL_SECONDS`. The same Compose startup command launches the authenticated listener automatically. Configure the approved `SLACK_WEBHOOK_URL` to enable Slack.
+```dotenv
+MARKET_API_URL=https://instructor-market.example
+```
 
-For development, use the local mock overlay. Leave Slack blank for routine tests. The separate Slack test overlay relabels the application metric alert as a test. Use it only for an authorized delivery check. Offline and mock testing require no AWS credentials or instructor-issued API token.
+**This is the only instructor-supplied value required.** Leave `DATA_MODE`,
+`MARKET_API_TOKEN`, and `SESSION_ID` blank. The repository defaults to roll
+number `23I-0630`. A nonempty URL starts replay, and the first valid
+`GET /v1/session` response supplies the session ID. The client sends no bearer
+header in this setup. Optional token and session fields support the original
+written contract when an instructor explicitly supplies them. An explicit
+`DATA_MODE=offline` always keeps network replay disabled.
+
+Use the same `docker compose up --build -d` command after setting the URL.
+The instructor endpoint must be reachable from the machine running Compose.
+For a course server accessible only from the campus network, run Compose on
+that network. The following paths are on the **instructor** server.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /v1/session` | Discover the replay session and read the phase, deadline, and next exchange date. |
+| `GET /v1/bars` | Fetch and validate the currently visible OHLCV snapshot. |
+| `POST /v1/predictions` | Submit one forecast or justified abstention and persist the receipt. |
+| `POST /v1/agent-events` | Send validation, drift, training, and promotion evidence. |
+
+The listener waits through `WAITING`, processes new `OPEN` events, and avoids
+new submissions in `CLOSED`. At `FINISHED` it settles the final available
+label and continues eligible receipt recovery to the evidence cutoff.
+[Lifecycle decisions](DECISIONS.md#3-replay-and-receipt-integrity) explain how
+the stored session identity and exact payload survive a restart.
+
+### Rehearse locally
 
 ```sh
 docker compose -f compose.yaml -f compose.mock.yaml up --build -d
-curl -fsS http://127.0.0.1:8000/ready
-curl -fsS -X POST http://127.0.0.1:18081/fixture/stage/1
-curl -fsS http://127.0.0.1:8000/prediction/latest
-curl -fsS -X POST http://127.0.0.1:18081/fixture/stage/2
-curl -fsS http://127.0.0.1:18081/fixture/receipts
-curl -fsS -X POST http://127.0.0.1:18081/fixture/stage/4
+python3 scripts/verify-local-replay.py
+python3 scripts/verify-monitoring.py --require-replay
 ```
 
-Allow the poller to acknowledge each stage before releasing the next. The first OPEN is valid, the second has a null close, and FINISHED repairs it and exposes the final outcome. Always use a fresh evidence volume or new fixture identity when repeating the same event IDs. The root Compose configuration intentionally has no simulator.
+The mock only accepts requests with no bearer header. It advertises its own
+session ID, supplies a valid event and an event with a missing close, then
+repairs the bar for final label settlement. Run each rehearsal on fresh
+fixture state so existing receipts do not mask duplicate-event behavior.
+Use the approved `SLACK_WEBHOOK_URL` and test overlay only for an authorized
+Slack delivery check.
 
-To reproduce historical drift and the subsequent candidate gate using the two pulled NVDA snapshots, install the pinned app dependencies into an isolated Python 3.12 environment and run:
+## System design
 
-```sh
-uv venv --python 3.12 .venv
-uv pip sync --python .venv/bin/python requirements-app.lock
-PYTHONPATH=. .venv/bin/python scripts/verify-historical-drift.py --run-dir reports/drift-$(date -u +%Y%m%dT%H%M%S)
+```mermaid
+flowchart LR
+    A[Instructor session and bars] --> B[Validate OHLCV and event identity]
+    B --> C[Forecast or abstain]
+    B --> D[Drift and matured performance checks]
+    D --> E[Train candidate in a background worker]
+    E --> F[Compare candidate and incumbent]
+    F -->|Pass| G[Activate verified model]
+    G --> C
+    C --> H[Persist exact payload and receipt]
+    H --> I[Deliver evidence]
 ```
 
-The script exercises the student listener against an in-process simulator using real historical bars. It never contacts the instructor or Slack. The application suite additionally uses a controlled shift to demonstrate a passing candidate and verifies that subsequent submitted forecasts carry its hash.
+Valid snapshots update local history. Invalid snapshots are archived and
+produce an `INVALID_DATA` abstention. New model deployments pause while data
+quality is unresolved. Raw-volume skewness, return and volatility changes,
+and matured forecast error can trigger training. The background worker waits
+for enough valid labeled data and promotes only candidates that beat the
+incumbent on the same held-out rows.
 
-`/health` reports process liveness, `/ready` reports usable serving state, and `/prediction/latest` reports the latest attempted payload or HTTP 404. `/agent/status` reports OFFLINE or STARTING until replay observes WAITING, OPEN, CLOSED or FINISHED. Its `last_action` uses the assignment action enum. Prometheus scrapes `/metrics`. SQLite stores attempts, immutable outbound payloads, labels, and evidence. A separate sender retries operational evidence and a separate worker fits retraining candidates. Stop the stack with `docker compose down` to keep its data volumes for recovery.
+### Student endpoints and observability
 
-## Evidence and limits
+| Service | Local access |
+|---|---|
+| Student API | [OpenAPI docs](http://127.0.0.1:8000/docs) |
+| MLflow | [Model runs](http://127.0.0.1:15000) |
+| Prometheus | [Scrape targets](http://127.0.0.1:19090/targets) |
+| Grafana | [Replay dashboard](http://127.0.0.1:13000/d/nvda-market) |
+| Alertmanager | [Alerts](http://127.0.0.1:19093/#/alerts) |
 
-Copy local evidence with `docker compose cp app:/evidence/. evidence/runtime/`. The copied directory contains JSONL files, raw snapshots, SQLite state, serving manifests, and model artifacts. MLflow artifacts are in the tracking volume. Keep raw replay evidence private and provide instructor access through the authorized assessment channel. [Evidence index](evidence/README.md) and [decisions](DECISIONS.md) describe the reproducibility and operational policy.
+`/health` checks process liveness, `/ready` identifies the serving model, and
+`/prediction/latest` returns the last attempted prediction. `/agent/status`
+reports lifecycle state and last receipt. `/market/status` shows the validated
+current and previous OHLCV records and the server-provided target date.
+`/model/lineage` identifies the exact artifact and tracking run. Prometheus
+scrapes `/metrics`, and Grafana plots data quality, volume skewness, drift,
+submission latency, Brier loss, and retraining outcomes.
 
-CI runs on the repository-scoped GitHub runner. Start it in WSL with `bash scripts/setup-ci-runner.sh`. Successful main and release builds publish the tested image to private GHCR with the full commit SHA tag. The runner must remain online for new pushes to execute.
+Grafana uses `admin` with the private `GRAFANA_PASSWORD`. The root
+`compose.yaml` is the grading stack. The older `docker-compose.yml` serves
+the earlier preparation activity and should be selected explicitly.
 
-This model supports simulated research. Historical performance is weak, a clean prediction can be wrong, and an unavailable or invalid snapshot can prevent a forecast. Recent data and outcomes are limited, especially early in replay. A prediction is an estimate, and returns are not guaranteed.
+### Optional deployment checks
 
-## Optional Airflow release audit
+- **Airflow** verifies both DVC snapshots, service readiness, and the exact
+  MLflow run and artifact behind the serving model.
 
-With the default Compose stack healthy and both snapshots pulled, run:
+  ```sh
+  python3 scripts/configure.py
+  docker compose -f compose.airflow.yml -f compose.airflow.nvda.yaml up -d
+  docker compose -f compose.airflow.yml -f compose.airflow.nvda.yaml exec -T airflow airflow dags test nvda_release_audit
+  ```
 
-```sh
-python3 scripts/configure.py
-docker compose -f compose.airflow.yml -f compose.airflow.nvda.yaml up -d
-docker compose -f compose.airflow.yml -f compose.airflow.nvda.yaml exec -T airflow airflow dags test nvda_release_audit
-```
+- **Kubernetes bonus** deploys the inspection API with liveness and readiness
+  probes and scales it from one to two offline replicas.
 
-The DAG verifies both data snapshots, checks the running API and metric names, then finds the serving model's finished MLflow run and lineage. Airflow is an optional verification workflow. The API's autonomous replay worker owns retraining and promotion.
+  ```sh
+  docker build -t nvda-market:k8s .
+  bash scripts/verify-kubernetes.sh
+  ```
 
-## Kubernetes bonus
+- **EC2** provides a temporary [instructor inspection page](https://nvda-32-236-233-113.sslip.io/).
+  Advanced endpoints use the course login. The page opens directly to
+  readiness. The separate `/destination-demo` is an optional POST test tool.
+  Export any runtime evidence before the scheduled host termination.
 
-With `kind`, `kubectl`, and the Docker CLI installed locally, pull DVC data and run:
+## Submission
 
-```sh
-docker build -t nvda-market:k8s .
-bash scripts/verify-kubernetes.sh
-```
+| Item | Location |
+|---|---|
+| Grading metadata, commands, and required paths | [submission.json](submission.json) |
+| Original plan and recorded progress | [PLAN.md](PLAN.md) and [progress.md](progress.md) |
+| Model, validation, and deployment decisions | [DECISIONS.md](DECISIONS.md) |
+| Instructor follow-up engineering exercise | [challenge.md](challenge.md) |
+| AI interaction log and corrections | [prompts.jsonl](prompts.jsonl) |
+| Model manifest, DVC lineage, replay and monitoring evidence | [Evidence index](evidence/README.md) |
+| Push tests, image build, and private GHCR publication | [GitHub Actions](.github/workflows/validate.yml) |
 
-The script uses a kind cluster named `nvda-bonus` by default and creates the `nvda-bonus` namespace. Set `NVDA_KIND_CLUSTER` to reuse a local kind cluster. It deploys the real student API with probes, scales it from one to two replicas, inspects both replicas, and prints the Service endpoints. Replicas run offline and cannot start extra replay listeners. For a browser/API client, run `kind export kubeconfig --name nvda-bonus` and `kubectl --context kind-nvda-bonus -n nvda-bonus port-forward service/nvda-inspection 18000:8000`, using your cluster name in both commands. The Compose deployment remains authoritative for replay and persistent grading evidence.
+Submit the private repository URL and final commit SHA through the instructor's
+designated channel and confirm that the evaluator can read the repository.
+The final SHA is submitted separately from `submission.json`. The simulator
+evidence shows application behavior. Actual grading receipts and live scores
+depend on the instructor's replay.
 
-## Temporary instructor host
+### Limitations
 
-The optional EC2 deployment uses the same Compose API with an HTTPS gateway. The [published inspection URL](https://nvda-32-236-233-113.sslip.io/docs) is password-protected and time-limited. Share the username and password privately. The evaluator can call the five student endpoints. MLflow, Grafana, Prometheus and Alertmanager remain on the instance's loopback interfaces.
-
-Only the normalized NVDA CSV is on the host's encrypted private disk. The hosted app starts in offline mode and logs real training. When the instructor supplies replay credentials, update the private remote `.env` and recreate the app service. Export grading evidence before the scheduled EC2 termination because the root volume is deleted automatically. `aws/verify-course-host.sh` verifies authenticated readiness, the data hash and the termination schedule. The launch script is limited to the authorized project and Free plan.
-
-### Hosted POST destination
-
-The hosted landing page opens directly to model readiness and API links.
-The optional `/destination-demo` page lets any visitor enter an HTTPS API URL
-and send two labeled sample POSTs from their browser. The receiver must allow the
-site origin and the JSON Content-Type header in CORS. The URL is stored in the
-visitor's browser. To change the
-shared forwarding destination, open the private settings link created by
-the deployment script at `secrets/ec2-destination-link.txt`. The link opens
-the same dialog with saving enabled. Paste a public HTTPS API base URL. The service sends copies of newly accepted replay
-requests to that base plus `/v1/predictions` and `/v1/agent-events`. Receivers
-should accept JSON and use the stable `Idempotency-Key` header for retries.
-Original replay traffic still goes to the instructor API with its own credentials.
-The course host runs offline until a replay is deliberately configured, so its
-destination page can be configured before any prediction traffic exists.
-
-The owner can update or pause forwarding from the same page. The course stack
-uses `aws/compose.destination.yaml` and `bash aws/deploy-course-destination.sh`
-to install the public prompt. The application inspection endpoints retain
-their HTTPS login. The pre-change gateway configuration is kept at
-`/opt/nvda-course/Caddyfile.before-direct-inspection`.
-
-The public HTTP health probe at `http://32.236.233.113:80/health` supports
-GET and HEAD without credentials and reflects the running API's health.
-Other paths on TCP 80 redirect to HTTPS. The owner can install this probe
-with `bash aws/enable-course-http-health.sh` from the existing course setup.
-The pre-change gateway configuration is kept as `Caddyfile.before-http-health`.
-
-
-### Instructor replay inspection
-
-`GET /market/status` reports the observed phase, event, server-supplied next
-session and current/previous completed OHLCV bars after snapshot validation.
-An invalid snapshot reports its quality error without presenting its bars as
-valid. Offline mode has no instructor session. Grafana includes a volume
-skewness plot alongside the existing drift state and retraining outcomes.
-See [policy decisions](DECISIONS.md) for the reference and promotion rules.
+The selected tree scored Brier **0.25996** on the historical holdout, versus
+**0.25078** for the causal baseline. The comparison does not establish a
+forecasting advantage. Short replay windows can delay retraining until enough
+labels mature, and invalid snapshots can require abstention. The system is a
+simulated research service and does not provide a guarantee of returns.
