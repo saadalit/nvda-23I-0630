@@ -125,13 +125,16 @@ class Store:
             return db.execute("INSERT INTO attempts(kind,payload,attempt_no,timestamp_utc,error) VALUES (?,?,?,?,?)",
                               (item["kind"], item["payload"], number, utc_now(), "acknowledgement unknown")).lastrowid
 
-    def finish_attempt(self, attempt, item, status, receipt, error, permanent, latency=None):
+    def finish_attempt(self, attempt, item, status, receipt, error, permanent, latency=None, retry=None):
         body = compact(receipt) if receipt else None
         with self.connect() as db:
             db.execute("UPDATE attempts SET http_status=?,receipt=?,error=? WHERE seq=?", (status, body, error, attempt))
             db.execute("""UPDATE outbound SET receipt=COALESCE(receipt,?), stopped=?, latency=COALESCE(latency,?)
                           WHERE kind=? AND roll=? AND session=? AND id=?""",
                        (body, int(permanent), latency, item["kind"], *self.identity, item["id"]))
+            if retry:
+                for key, eligible_at in retry.items():
+                    self.put(key, eligible_at, db=db)
         self.export()
 
     def latest(self):

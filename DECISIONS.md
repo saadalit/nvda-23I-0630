@@ -21,3 +21,5 @@ Use a policy agent with explicit tool actions instead of an external LLM depende
 The owner approved sharing both normalized NVDA snapshots with collaborators in the private repository. A DVC file remote backed by two small Git objects gives collaborators reproducible pulls with ordinary repository access. The original multi-stock CSV, raw replay observations, model binaries, and runtime credentials remain outside Git. The application image excludes all data objects.
 
 GitHub Actions validates the same app image it publishes. Local Compose is the deployment and uses a distinct project and host monitoring ports to coexist with the preparation environment. The readiness gate includes artifact verification. Live coverage and probability skill remain unknown until instructor replay.
+
+After FINISHED, only previously attempted prediction payloads are eligible for receipt recovery. Use the announced evidence cutoff as the local recovery bound because the specification gives no separate recovery duration. If no cutoff is announced, use ten minutes from observed FINISHED. Record unresolved IDs at expiry.
