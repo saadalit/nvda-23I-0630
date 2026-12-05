@@ -1,6 +1,15 @@
 # Local data snapshots
 
-The supplied multi-stock CSV and normalized derivatives stay local per the project owner's instructions. The instructor can reproduce both snapshots from the supplied original and the versioned DVC pointers.
+Both normalized NVDA snapshots are available to collaborators on the private repository. The default DVC remote is the content-addressed `data-store/` directory in the checkout. GitHub repository access is sufficient to retrieve it. The original multi-stock CSV remains local.
+
+```sh
+uvx --from dvc==3.67.1 dvc pull
+sha256sum -c data/SHA256SUMS
+```
+
+The same commands work with an installed DVC 3.67.1 by running `dvc pull` directly. Keep `.dvc/cache` and the two checked-out CSV files out of Git. To publish a reviewed snapshot update on a task branch, run `dvc add`, `dvc push`, and commit its pointer, new object under `data-store/files/`, and the updated checksums together. Retain the earlier objects while supported revisions reference them. The remote is intentionally small and belongs in this private repo.
+
+To regenerate from the supplied original for an independent check:
 
 ```sh
 python -m src.data data/all_stocks_5yr.csv data/nvda-initial.csv --prefix 1000
@@ -9,9 +18,7 @@ dvc commit -f data/nvda-initial.csv.dvc data/nvda.csv.dvc
 dvc status
 ```
 
-Compare each printed SHA-256 with the table. The two DVC pointers additionally bind paths, sizes, and DVC content hashes. Keep `.dvc/cache` only on the local machine. A clean checkout can regenerate the objects from the original supplied to the instructor without access to this machine.
-
-Run `bash scripts/verify-dvc.sh` from the checkout with DVC available to build a local packaged cache in an isolated directory and recover both snapshots with `dvc checkout`.
+Compare each printed SHA-256 with the table. These file hashes are distinct from the DVC object hashes and the canonical JSON hashes used in replay evidence.
 
 | File | Rows | Last session | SHA-256 |
 |---|---:|---|---|

@@ -4,10 +4,11 @@ An unattended research service that estimates the probability NVDA will close hi
 
 ## Start locally
 
-Use WSL/Linux with Git, Docker Engine and Compose, and Python 3.12 with DVC for reconstruction. Place the supplied original CSV at `data/all_stocks_5yr.csv`. Both snapshots can be reconstructed from [the DVC instructions](data/SNAPSHOTS.md).
+Clone the private repository after accepting the GitHub invitation. Use Linux or WSL with Git, Docker Engine and Compose, and DVC 3.67.1 or `uvx`. Repository access includes the two normalized NVDA snapshots. See [the DVC instructions](data/SNAPSHOTS.md) for content hashes and how to update them.
 
 ```sh
-python3 -m src.data data/all_stocks_5yr.csv data/nvda.csv
+uvx --from dvc==3.67.1 dvc pull
+sha256sum -c data/SHA256SUMS
 test -f .env || cp .env.example .env
 docker compose up --build -d
 docker compose ps
@@ -31,7 +32,7 @@ Grafana uses user `admin` and the private value of `GRAFANA_PASSWORD` when provi
 
 Set the keys in `.env.example` in your private `.env`. `ROLL_NO` is a string. For replay use `DATA_MODE=replay`, the instructor's HTTPS `MARKET_API_URL` base URL, `MARKET_API_TOKEN`, and `SESSION_ID`. Set `EVIDENCE_DEADLINE_UTC` if the instructor announces the cutoff separately from the session response. Server polling takes precedence over `POLL_SECONDS`. The same Compose startup command launches the authenticated listener automatically. Configure the approved `SLACK_WEBHOOK_URL` to enable Slack.
 
-For development, use the local mock overlay. Leave Slack blank for routine tests. The separate Slack test overlay relabels the application metric alert as a test. Use it only for an authorized delivery check.
+For development, use the local mock overlay. Leave Slack blank for routine tests. The separate Slack test overlay relabels the application metric alert as a test. Use it only for an authorized delivery check. Offline and mock testing require no AWS credentials or instructor-issued API token.
 
 ```sh
 docker compose -f compose.yaml -f compose.mock.yaml up --build -d
@@ -49,7 +50,7 @@ Allow the poller to acknowledge each stage before releasing the next. The first 
 
 ## Evidence and limits
 
-Copy local evidence with `docker compose cp app:/evidence/. evidence/runtime/`. The copied directory contains JSONL files, raw snapshots, SQLite state, serving manifests, and model artifacts. MLflow artifacts are in the tracking volume. Keep replay private as required, and provide instructor access through the authorized assessment channel. [Evidence index](evidence/README.md) and [decisions](DECISIONS.md) describe the reproducibility and operational policy.
+Copy local evidence with `docker compose cp app:/evidence/. evidence/runtime/`. The copied directory contains JSONL files, raw snapshots, SQLite state, serving manifests, and model artifacts. MLflow artifacts are in the tracking volume. Keep raw replay evidence private and provide instructor access through the authorized assessment channel. [Evidence index](evidence/README.md) and [decisions](DECISIONS.md) describe the reproducibility and operational policy.
 
 CI runs on the repository-scoped GitHub runner. Start it in WSL with `bash scripts/setup-ci-runner.sh`. Successful main and release builds publish the tested image to private GHCR with the full commit SHA tag. The runner must remain online for new pushes to execute.
 

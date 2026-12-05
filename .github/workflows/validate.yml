@@ -24,6 +24,10 @@ jobs:
           persist-credentials: false
       - name: Check tracked inputs and configuration
         run: bash scripts/check-nvda-compose.sh
+      - name: Pull and verify both DVC snapshots
+        run: |
+          uvx --from dvc==3.67.1 dvc pull
+          sha256sum -c data/SHA256SUMS
       - name: Build application image
         run: |
           cache_args=()

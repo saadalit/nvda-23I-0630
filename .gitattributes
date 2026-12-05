@@ -5,3 +5,4 @@
 *.lock text eol=lf
 *.yaml text eol=lf
 Dockerfile text eol=lf
+/data-store/files/** -text

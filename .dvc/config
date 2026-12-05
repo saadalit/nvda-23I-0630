@@ -1,0 +1,4 @@
+[core]
+    remote = collaborators
+['remote "collaborators"']
+    url = ../data-store

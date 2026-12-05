@@ -8,6 +8,7 @@ aws/.terraform
 *.tfvars
 **/__pycache__
 data
+data-store
 instructions
 evidence
 .dvc/cache

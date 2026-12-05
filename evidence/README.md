@@ -1,6 +1,6 @@
 # Assessment evidence
 
-The model manifest holds local model lineage and validation metrics. Raw CSVs, model binaries, raw replay observations, and runtime receipts stay on the owner's machine. The supplied instructor CSV can recreate the two DVC snapshots using the documented normalization. The deployment reproduces model fitting and MLflow tracking from that input.
+The model manifest holds local model lineage and validation metrics. Collaborators can retrieve both normalized development snapshots using `dvc pull` from the private clone. The original multi-stock CSV, credentials, model binaries, raw replay observations, and runtime receipts are excluded from Git. The deployment reproduces model fitting and MLflow tracking from the versioned input.
 
 Use `docker compose cp app:/evidence/. evidence/runtime/` to recover runtime traces and artifacts. The local mock reports demonstrate the protocol before the instructor's session. Live receipts and grading are pending until the instructor releases replay.
 

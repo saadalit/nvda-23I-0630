@@ -16,6 +16,6 @@ Deduplicate episodes, and retain blocked jobs until new authoritative history ar
 
 Use a policy agent with explicit tool actions instead of an external LLM dependency. A single poller persists exact wire payloads and receipts in SQLite. Prediction traffic has separate execution from evidence and candidate training. Keep the raw snapshot, immutable payload, and serialized model digest for audit. Pending acknowledgements recover via an identical retry. Invalid snapshots produce explicit abstentions and can be repaired by later authoritative windows.
 
-The user approved local-only data. Git records both DVC pointers and exact reconstruction from the instructor-provided source. The private repository and image contain application code and synthetic tests. Local volumes retain historical observations and trained artifacts.
+The owner approved sharing both normalized NVDA snapshots with collaborators in the private repository. A DVC file remote backed by two small Git objects gives collaborators reproducible pulls with ordinary repository access. The original multi-stock CSV, raw replay observations, model binaries, and runtime credentials remain outside Git. The application image excludes all data objects.
 
 GitHub Actions validates the same app image it publishes. Local Compose is the deployment and uses a distinct project and host monitoring ports to coexist with the preparation environment. The readiness gate includes artifact verification. Live coverage and probability skill remain unknown until instructor replay.
