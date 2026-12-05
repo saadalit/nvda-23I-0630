@@ -101,7 +101,10 @@ Only the normalized NVDA CSV is on the host's encrypted private disk. The hosted
 
 ### Hosted POST destination
 
-The hosted landing page opens directly to the URL prompt. To change the
+The hosted landing page lets any visitor enter an HTTPS API URL and send
+two labeled sample POSTs from their browser. The receiver must allow the
+site origin and the JSON Content-Type header in CORS. The URL is stored in the
+visitor's browser. To change the
 shared forwarding destination, open the private settings link created by
 the deployment script at `secrets/ec2-destination-link.txt`. The link opens
 the same dialog with saving enabled. Paste a public HTTPS API base URL. The service sends copies of newly accepted replay

@@ -18,11 +18,10 @@
   <dialog id="settings" aria-labelledby="title">
     <form>
       <h2 id="title">POST destination</h2>
-      <p>Send copies of new accepted predictions and agent evidence to your API.</p>
+      <p id="destination-description">Enter an API URL to send two sample POSTs from this browser.</p>
       <label for="url">API base URL</label>
       <input id="url" type="url" placeholder="https://api.example.com" autocomplete="off" spellcheck="false">
-      <p class="hint">Use a public HTTPS URL reachable from EC2. Leave blank to pause forwarding.</p>
-      <p class="hint" id="settings-link-note" hidden>Open your destination settings link to save changes.</p>
+      <p class="hint" id="destination-hint"></p>
       <p id="error" role="alert" hidden></p>
       <div class="actions">
         <button type="button" id="close">Cancel</button>
