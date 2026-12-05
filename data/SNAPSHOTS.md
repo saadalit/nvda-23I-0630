@@ -11,6 +11,8 @@ dvc status
 
 Compare each printed SHA-256 with the table. The two DVC pointers additionally bind paths, sizes, and DVC content hashes. Keep `.dvc/cache` only on the local machine. A clean checkout can regenerate the objects from the original supplied to the instructor without access to this machine.
 
+Run `bash scripts/verify-dvc.sh` from the checkout with DVC available to build a local packaged cache in an isolated directory and recover both snapshots with `dvc checkout`.
+
 | File | Rows | Last session | SHA-256 |
 |---|---:|---|---|
 | `all_stocks_5yr.csv` | | | `6aea253cd19de60b568143991aaf1fa482456565c389205658d236e595e716cf` |

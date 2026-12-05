@@ -1,82 +1,56 @@
-# MLOps activity environment
+# NVDA Market Intelligence
 
-Preparation for December 5, 2026. This repository contains infrastructure and disposable verification checks. Implement the activity's classifier, inference API, exporter, ingestion, and retraining logic when the actual specification arrives.
+An unattended research service that estimates the probability NVDA will close higher in the next exchange session. It uses completed OHLCV bars, keeps a verifiable record of each decision, and adapts to observed changes in input or matured performance.
 
-## Open and start
+## Start locally
 
-Use Ubuntu-24.04 in Windows Terminal. Source configuration lives at `/mnt/d/FAST NUCES/7th Semester/MLOps/Project`; Linux runtime files are copied to `/home/saadalit/mlops-activity` by `scripts/sync-runtime.sh`. Edit the source, then sync while services are stopped. Never edit both copies independently.
+Use WSL/Linux with Git, Docker Engine and Compose, and Python 3.12 with DVC for reconstruction. Place the supplied original CSV at `data/all_stocks_5yr.csv`. Both snapshots can be reconstructed from [the DVC instructions](data/SNAPSHOTS.md).
 
-VS Code Server and Python/Jupyter/Docker/YAML extensions are installed in WSL. Open the source folder using `code .` from its WSL directory. Select interpreter `~/.venvs/mlops-activity/bin/python` and the `MLOps Activity (WSL)` notebook kernel. `scripts/install-wsl-editor.sh` can reinstall the remote extensions after a VS Code Server installation.
-
-From PowerShell in this directory:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\Start-Activity.ps1
+```sh
+python3 -m src.data data/all_stocks_5yr.csv data/nvda.csv
+test -f .env || cp .env.example .env
+docker compose up --build -d
+docker compose ps
+docker compose exec -T app python -m pytest -q
+docker compose exec -T app python -m src.model
 ```
 
-From WSL:
+The final two commands are the test and train entry points. An empty evidence volume trains and verifies the initial model automatically. Explicit offline training fits and installs an artifact. Explicit replay training reads currently visible validated history and logs a candidate. Scheduled replay promotion uses the autonomous gate. For a second MLflow snapshot run, mount/reconstruct `nvda-initial.csv` alongside the full snapshot and pass `--dataset /data/nvda-initial.csv` in a separate offline environment to avoid changing the release model.
 
-```bash
-cd '/mnt/d/FAST NUCES/7th Semester/MLOps/Project'
-bash scripts/sync-runtime.sh
-cd ~/mlops-activity
-bash scripts/activity.sh up
-source ~/.venvs/mlops-activity/bin/activate
+| Service | Local URL |
+|---|---|
+| Student API | [8000](http://127.0.0.1:8000/docs) |
+| MLflow | [15000](http://127.0.0.1:15000) |
+| Grafana | [13000](http://127.0.0.1:13000/d/nvda-market) |
+| Prometheus | [19090](http://127.0.0.1:19090/targets) |
+| Alertmanager | [19093](http://127.0.0.1:19093/#/alerts) |
+
+Grafana uses user `admin` and the private value of `GRAFANA_PASSWORD` when provided. The loopback ports differ from the [earlier preparation stack](PREPARATION.md). The `docker-compose.yml` file is retained for that stack and is used only via `-f docker-compose.yml`.
+
+## Replay and operational checks
+
+Set the keys in `.env.example` in your private `.env`. `ROLL_NO` is a string. For replay use `DATA_MODE=replay`, the instructor's HTTPS `MARKET_API_URL` base URL, `MARKET_API_TOKEN`, and `SESSION_ID`. Set `EVIDENCE_DEADLINE_UTC` if the instructor announces the cutoff separately from the session response. Server polling takes precedence over `POLL_SECONDS`. The same Compose startup command launches the authenticated listener automatically. Configure the approved `SLACK_WEBHOOK_URL` to enable Slack.
+
+For development, use the local mock overlay. Leave Slack blank for routine tests. The separate Slack test overlay relabels the application metric alert as a test. Use it only for an authorized delivery check.
+
+```sh
+docker compose -f compose.yaml -f compose.mock.yaml up --build -d
+curl -fsS http://127.0.0.1:8000/ready
+curl -fsS -X POST http://127.0.0.1:18081/fixture/stage/1
+curl -fsS http://127.0.0.1:8000/prediction/latest
+curl -fsS -X POST http://127.0.0.1:18081/fixture/stage/2
+curl -fsS http://127.0.0.1:18081/fixture/receipts
+curl -fsS -X POST http://127.0.0.1:18081/fixture/stage/4
 ```
 
-Open Grafana http://localhost:3000 (user `admin`), MLflow http://localhost:5000, Prometheus http://localhost:9090, Alertmanager http://localhost:9093. Passwords are in the ignored `.env`; view them locally. Do not paste them into chat. Grafana is provisioned with the Prometheus datasource and activity dashboard.
+Allow the poller to acknowledge each stage before releasing the next. The first OPEN is valid, the second has a null close, and FINISHED repairs it and exposes the final outcome. Always use a fresh evidence volume or new fixture identity when repeating the same event IDs. The root Compose configuration intentionally has no simulator.
 
-Run `bash scripts/activity.sh stop` to stop the core stack. From PowerShell, `powershell -ExecutionPolicy Bypass -File .\Stop-Activity.ps1` also stops Airflow, the activity Kubernetes node, and the launcher's WSL keepalive. Persistent named volumes retain data. Do not use `docker system prune` or broad volume deletion because older assignment resources exist.
+`/health` reports process liveness, `/ready` reports usable serving state, and `/prediction/latest` reports the latest attempted payload or HTTP 404. `/agent/status` reports OFFLINE or STARTING until replay observes WAITING, OPEN, CLOSED or FINISHED. Its `last_action` uses the assignment action enum. Prometheus scrapes `/metrics`. SQLite stores attempts, immutable outbound payloads, labels, and evidence. A separate sender retries operational evidence and a separate worker fits retraining candidates. Stop the stack with `docker compose down` to keep its data volumes for recovery.
 
-## Optional tools
+## Evidence and limits
 
-```bash
-bash scripts/activity.sh airflow-up   # http://localhost:8080, admin; password in .env
-bash scripts/activity.sh airflow-stop
-bash scripts/activity.sh jupyter     # token URL appears in terminal
-source ~/.venvs/mlops-drift/bin/activate
-```
+Copy local evidence with `docker compose cp app:/evidence/. evidence/runtime/`. The copied directory contains JSONL files, raw snapshots, SQLite state, serving manifests, and model artifacts. MLflow artifacts are in the tracking volume. Keep replay private as required, and provide instructor access through the authorized assessment channel. [Evidence index](evidence/README.md) and [decisions](DECISIONS.md) describe the reproducibility and operational policy.
 
-Airflow uses a separate PostgreSQL instance and LocalExecutor. Its `standalone` command starts the local development components; this configuration is for the course environment, not a production Airflow installation. Dags belong in `airflow/dags`. Its simple auth manager password file is generated from `.env`.
+CI runs on the repository-scoped GitHub runner. Start it in WSL with `bash scripts/setup-ci-runner.sh`. Successful main and release builds publish the tested image to private GHCR with the full commit SHA tag. The runner must remain online for new pushes to execute.
 
-MLflow uses a persistent SQLite database and artifact volume. Host clients use `http://localhost:5000`; containers attached to the core Compose network use `http://mlflow:5000`. The test experiment is `readiness-smoke`.
-
-## Add the activity exporter
-
-Set `monitoring/targets/model.json` to a file-discovery target:
-
-```json
-[{"targets":["host.docker.internal:8000"],"labels":{"environment":"activity"}}]
-```
-
-Prometheus reloads that target file automatically. For a Compose application, attach it to the core network and use its service name. For AWS, use the public host and port 80. Keep this file empty until the application exists.
-
-Implement the rubric's eight metrics. `response_delay_seconds` is a gauge for the latest observation; add a separate histogram if percentile latency is required. `feature_distribution_drift_detected` is an optional additional gauge for separate feature-drift alerts. Confirm distribution-change versus feature-drift semantics against tomorrow's specification.
-
-Alert rules use 30 seconds of persistence, accuracy threshold 0.8, and delay threshold 2 seconds. Edit `monitoring/rules.yml` if the activity specifies different thresholds; recreate Prometheus after rule changes. Counters must remain monotonically increasing within a process lifetime; do not label metrics with raw records or unbounded identifiers. Alertmanager only sends notifications; application/orchestration code must trigger retraining and redeployment.
-
-Slack is disabled by default. Follow MANUAL_ACTIONS.md, then run `bash scripts/activity.sh slack-up`. Never commit the webhook.
-
-From PowerShell, `powershell -ExecutionPolicy Bypass -File .\Set-SlackWebhook.ps1` prompts for the URL with hidden input, stores it in the ignored secret file, syncs the runtime, and enables the receiver. Subsequent normal startup preserves Slack whenever the saved webhook exists. The helper does not send a test message.
-
-## Reproduce and verify
-
-`bash scripts/bootstrap.sh` installs prerequisites and tools, resolves/installs Python packages, generates local secrets, builds MLflow, and starts the core stack. For an already prepared environment use the existing locks with `uv pip sync --python ~/.venvs/mlops-activity/bin/python requirements.lock`; do not rerun resolution immediately before the activity.
-
-Run `bash scripts/validate.sh` for config checks, rule tests, service checks, a disposable MLflow experiment, DVC restoration, and an Evidently report. `bash scripts/inventory.sh` records installed versions and images under `reports/`. Read READINESS.md for actual observed results and pending work.
-
-WSL configuration was backed up to `C:\Users\HP\.wslconfig.mlops-backup`; the environment now permits 8 GB memory and 4 GB swap. Docker storage and package caches use Linux storage backed by C:, not the limited D: partition. Stop Airflow before starting Kubernetes if memory pressure develops.
-
-## AWS
-
-Use profile `mlops-activity` and selected Region `ap-southeast-2`. The new AWS experience uses browser login and AWS Settings for project billing/team management. No static access keys are required for human login. Agent Toolkit's service uses `us-east-1` only for toolkit operations; deploy course resources in `ap-southeast-2`.
-
-Agent Toolkit installed its AWS skills and configured Codex. The latest MCP proxy 2.0.0 currently fails dependency resolution (`beartype==0.22.9` conflicts with FastMCP 4.2.0's `beartype>=0.23.0rc2`). A per-connection uv configuration at `~/.codex/aws-proxy-uv.toml` excludes that release by upload date and selects tested proxy 1.8.0 on Python 3.12. The generated command/arguments are preserved. `Configure-AwsProxyCompatibility.ps1` reapplies this fix if the toolkit rewrites its configuration. Review and remove the cutoff only after a newer proxy version passes its startup test. Restart Codex to load the connection.
-
-The user requires zero out-of-pocket spending. No cloud deployment is authorized during this setup. Terraform remains preparation-only with `credits_verified=false`; authentication and toolkit installation do not establish deployment readiness. Any future deployment requires an explicit request and confirmation that the project plan covers compute, EBS, public IPv4, transfer, and any S3 usage without payment.
-
-After verifying credits and permissions, copy `aws/terraform.tfvars.example` to an ignored `aws/terraform.tfvars`, enter the public SSH key path and current public IPv4 `/32`, then review `terraform -chdir=aws plan`. A default VPC is required. The template creates one t3.small, 20 GB encrypted gp3 disk, public HTTP, and restricted SSH. It creates no managed Kubernetes, database, load balancer, NAT gateway, or S3 bucket.
-
-Upload `aws/compose.deploy.yml` to `/opt/mlops-activity/compose.yml` on EC2 and supply `MODEL_IMAGE` after the application exists. It expects port 8000, `/predict`, and `/metrics`. For monitoring administration, use SSH tunnels; never expose Grafana, Prometheus, Alertmanager, or MLflow directly to the internet. Do not expose real sensitive data through the activity's public demonstration API.
-
-When finished, run `terraform -chdir=aws destroy` and verify EC2 instances, volumes, and any manually created S3 data or addresses are removed. Stopping an instance does not delete its disk or other chargeable resources.
+This model supports simulated research. Historical performance is weak, a clean prediction can be wrong, and an unavailable or invalid snapshot can prevent a forecast. Recent data and outcomes are limited, especially early in replay. A prediction is an estimate, and returns are not guaranteed.

@@ -1,0 +1,22 @@
+{
+  "model_path": "evidence/runtime/models/nvda-2018-02-07-0fbcfe89531b.joblib",
+  "model_version": "nvda-2018-02-07-0fbcfe89531b",
+  "model_sha256": "0fbcfe89531b06c70ac2caa77b17667c92f786257039d07c84544c2eda5fb27f",
+  "trained_through": "2018-02-07",
+  "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
+  "dataset_file_sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48",
+  "dvc_revision": "dvc:46787a5aa56461fe1ab61c04b9a2529e1aed4279c594c15862697cb99581b527",
+  "dvc_pointer": "data/nvda.csv.dvc",
+  "mlflow_run_id": "4e8ec7bd441149418a19a2ba52a74e5f",
+  "initial_snapshot_mlflow_run_id": "0239e57b03ca475aba113ae1c62b39bf",
+  "mlflow_tracking": "sqlite:///evidence/runtime/mlflow.db",
+  "family": "tree",
+  "validation_metrics": {
+    "baseline": {"accuracy": 0.536, "balanced_accuracy": 0.48766998503481035, "brier": 0.2507755555555556, "n": 250},
+    "coverage": 1.0,
+    "holdout_start": "2017-02-09",
+    "holdout_end": "2018-02-06",
+    "selection_brier": {"logistic": 0.24795651453412038, "tree": 0.24772220908951192},
+    "validation": {"accuracy": 0.508, "balanced_accuracy": 0.4795041967597111, "brier": 0.25996432323823443, "n": 250}
+  }
+}
