@@ -1,0 +1,11 @@
+{
+  "dag_id": "nvda_release_audit",
+  "run_id": "manual__2026-12-05T06:33:31.691221+00:00",
+  "finished_at_utc": "2026-12-05T06:34:07.697059Z",
+  "state": "success",
+  "tasks": {"verify_snapshots": "success", "verify_service": "success", "verify_mlflow": "success"},
+  "snapshot_rows": {"nvda-initial.csv": 1000, "nvda.csv": 1259},
+  "serving_model": "nvda-2018-02-07-0fbcfe89531b",
+  "mlflow_run_id": "70e1fd07f4ab4ef48931d6477cd0ca7e",
+  "trained_through": "2018-02-07"
+}

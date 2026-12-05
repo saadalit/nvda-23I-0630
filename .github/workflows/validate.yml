@@ -41,6 +41,20 @@ jobs:
         run: |
           docker run --rm "nvda-ci:$GITHUB_SHA" uv --no-cache pip check --system
           docker run --rm "nvda-ci:$GITHUB_SHA" python -m pytest -q -o cache_dir=/tmp/pytest_cache
+      - name: Train and check readiness from a clean DVC pull
+        run: |
+          chmod a+rx data
+          chmod a+r data/nvda.csv data/nvda.csv.dvc
+          container=$(docker run --rm -d -e DATA_MODE=offline -v "$PWD/data:/data:ro" "nvda-ci:$GITHUB_SHA")
+          trap 'docker stop "$container" >/dev/null' EXIT
+          for attempt in {1..30}; do
+            if docker exec "$container" python -c 'import json, urllib.request; r=json.load(urllib.request.urlopen("http://127.0.0.1:8000/ready",timeout=2)); assert r["ready"] and r["model_version"]; print(r)' 2>/dev/null; then
+              exit 0
+            fi
+            sleep 3
+          done
+          docker logs --tail 50 "$container"
+          exit 1
       - name: Publish and pull the tested image
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         env:

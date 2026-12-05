@@ -2,6 +2,7 @@ import json
 
 import exchange_calendars as calendars
 import numpy as np
+import pytest
 
 from src.model import Registry, features, fit, labeled
 from src.policy import Policy
@@ -24,7 +25,7 @@ def synthetic_history(shift, shock=False):
     return bars
 
 
-def test_real_candidate_lifecycle(tmp_path):
+def test_real_candidate_lifecycle(tmp_path, monkeypatch):
     for name, shift in (("promoted", True), ("rejected", False)):
         root = tmp_path / name
         registry = Registry(root)
@@ -49,6 +50,19 @@ def test_real_candidate_lifecycle(tmp_path):
         jobs = store.get("training_jobs")
         assert len(jobs) == 1 and jobs[0]["state"] == "BLOCKED"
         store.put("history", bars)
+        if shift:
+            original = registry.promote
+
+            def commit_then_interrupt(manifest):
+                original(manifest)
+                raise SystemExit("simulated process interruption")
+
+            with monkeypatch.context() as patch:
+                patch.setattr(registry, "promote", commit_then_interrupt)
+                with pytest.raises(SystemExit):
+                    policy.work_once()
+            assert store.get("training_jobs")[0]["state"] == "PROMOTING"
+            policy = Policy(Store(root, "001", "mock"), Registry(root), tracking)
         policy.work_once()
         assert store.get("training_jobs")[0]["state"] == name.upper()
         current, _ = registry.serving()
@@ -60,3 +74,4 @@ def test_real_candidate_lifecycle(tmp_path):
             assert current["model_sha256"] == incumbent["model_sha256"]
         trace = [json.loads(line) for line in (root / "agent_events.jsonl").read_text().splitlines()]
         assert any(row["action"] == "QUALITY_CHECK" and row["outcome"] == ("PASS" if shift else "FAIL") for row in trace)
+        assert sum(row["action"] == "PROMOTE" for row in trace) == int(shift)

@@ -1,0 +1,46 @@
+{
+  "observed_at_unix": 1796452671,
+  "prometheus_target": "up",
+  "grafana_dashboard": "nvda-market",
+  "grafana_panels": [
+    {
+      "title": "Accepted decisions",
+      "matched_series": 2
+    },
+    {
+      "title": "Rejected snapshots",
+      "matched_series": 1
+    },
+    {
+      "title": "Drift detected",
+      "matched_series": 1
+    },
+    {
+      "title": "P95 processing latency",
+      "matched_series": 1
+    },
+    {
+      "title": "Failed submission attempts",
+      "matched_series": 1
+    },
+    {
+      "title": "Model lifecycle outcomes",
+      "matched_series": 3
+    },
+    {
+      "title": "Matured predictions",
+      "matched_series": 1
+    },
+    {
+      "title": "Matured Brier loss",
+      "matched_series": 1
+    }
+  ],
+  "accepted_decisions": {
+    "PREDICTED": 1,
+    "ABSTAINED": 1
+  },
+  "slack_notification_counters": {
+    "slack": "2"
+  }
+}

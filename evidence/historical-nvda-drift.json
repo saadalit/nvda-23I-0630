@@ -1,0 +1,190 @@
+{
+  "source": "supplied historical NVDA DVC snapshots",
+  "initial_cutoff": "2017-01-27",
+  "windows_observed": 257,
+  "windows_flagged": 68,
+  "first_flagged_date": "2017-03-06",
+  "initial_model_version": "nvda-2017-01-27-65067f355d96",
+  "initial_mlflow_run": "382ee083a51846beb648b48948342279",
+  "released": [
+    "2017-03-06",
+    "2017-03-30",
+    "2018-02-06"
+  ],
+  "attempted": 3,
+  "operational_evidence_receipts": 20,
+  "lifecycle": [
+    {
+      "event_id": "ev-1024",
+      "action": "DRIFT_CHECK",
+      "outcome": "DETECTED",
+      "model_version": "nvda-2017-01-27-65067f355d96",
+      "details": {
+        "actionable": true,
+        "bias_threshold": 0.2,
+        "brier_delta": 0.08,
+        "matured_min": 12,
+        "matured_n": 0,
+        "matured_window": 30,
+        "p_threshold": 0.01,
+        "performance": {},
+        "reference_brier": 0.24691429603668202,
+        "shifts": {
+          "relative_volume": {
+            "p_value": 0.41441702357172516,
+            "statistic": 0.18
+          },
+          "return1": {
+            "p_value": 0.13921149673843503,
+            "statistic": 0.23600000000000004
+          },
+          "volatility": {
+            "p_value": 0.00041375649611183357,
+            "statistic": 0.42
+          }
+        },
+        "statistic_threshold": 0.4,
+        "window": 25
+      }
+    },
+    {
+      "event_id": "ev-1024",
+      "action": "RETRAIN_REQUESTED",
+      "outcome": "QUEUED",
+      "model_version": "nvda-2017-01-27-65067f355d96",
+      "details": {
+        "data_version": "740276d7b71321118f10722b440f85aca5c0cb040464e674093e450ab6aa9448",
+        "label_cutoff": "2017-03-06",
+        "trigger_evidence_id": "b35ab258410d4f72978be5b219fa48ef"
+      }
+    },
+    {
+      "event_id": "ev-1024",
+      "action": "TRAIN",
+      "outcome": "STARTED",
+      "model_version": "nvda-2017-01-27-65067f355d96",
+      "details": {
+        "data_version": "740276d7b71321118f10722b440f85aca5c0cb040464e674093e450ab6aa9448",
+        "fit_through": "2017-02-14",
+        "label_cutoff": "2017-03-06",
+        "trigger_evidence_id": "b35ab258410d4f72978be5b219fa48ef"
+      }
+    },
+    {
+      "event_id": "ev-1024",
+      "action": "TRAIN",
+      "outcome": "COMPLETED",
+      "model_version": "nvda-2017-02-14-667eb950abdd",
+      "details": {
+        "data_version": "740276d7b71321118f10722b440f85aca5c0cb040464e674093e450ab6aa9448",
+        "fit_through": "2017-02-14",
+        "label_cutoff": "2017-03-06",
+        "mlflow_run_id": "dcd647cd60894bd88cad335131b9b4bb",
+        "trigger_evidence_id": "b35ab258410d4f72978be5b219fa48ef"
+      }
+    },
+    {
+      "event_id": "ev-1024",
+      "action": "QUALITY_CHECK",
+      "outcome": "FAIL",
+      "model_version": "nvda-2017-02-14-667eb950abdd",
+      "details": {
+        "incumbent": {
+          "accuracy": 0.3333333333333333,
+          "balanced_accuracy": 0.5,
+          "brier": 0.26600411154712594,
+          "n": 12
+        },
+        "incumbent_version": "nvda-2017-01-27-65067f355d96",
+        "minimum_brier_improvement": 0.002,
+        "trigger_evidence_id": "b35ab258410d4f72978be5b219fa48ef",
+        "validation": {
+          "accuracy": 0.3333333333333333,
+          "balanced_accuracy": 0.5,
+          "brier": 0.26815183269112836,
+          "n": 12
+        },
+        "validation_end": "2017-03-03",
+        "validation_minimum": 12,
+        "validation_start": "2017-02-15"
+      }
+    },
+    {
+      "event_id": "ev-1024",
+      "action": "REJECT",
+      "outcome": "REJECTED",
+      "model_version": "nvda-2017-02-14-667eb950abdd",
+      "details": {
+        "artifact": "models/nvda-2017-02-14-667eb950abdd.joblib",
+        "incumbent_version": "nvda-2017-01-27-65067f355d96",
+        "trigger_evidence_id": "b35ab258410d4f72978be5b219fa48ef"
+      }
+    },
+    {
+      "event_id": "ev-1042",
+      "action": "DRIFT_CHECK",
+      "outcome": "CLEAR",
+      "model_version": "nvda-2017-01-27-65067f355d96",
+      "details": {
+        "actionable": false,
+        "bias_threshold": 0.2,
+        "brier_delta": 0.08,
+        "matured_min": 12,
+        "matured_n": 1,
+        "matured_window": 30,
+        "p_threshold": 0.01,
+        "performance": {},
+        "reference_brier": 0.24691429603668202,
+        "shifts": {
+          "relative_volume": {
+            "p_value": 0.3617639438625733,
+            "statistic": 0.188
+          },
+          "return1": {
+            "p_value": 0.9834429059254266,
+            "statistic": 0.092
+          },
+          "volatility": {
+            "p_value": 0.017070813391984525,
+            "statistic": 0.316
+          }
+        },
+        "statistic_threshold": 0.4,
+        "window": 25
+      }
+    },
+    {
+      "event_id": "ev-1257",
+      "action": "DRIFT_CHECK",
+      "outcome": "CLEAR",
+      "model_version": "nvda-2017-01-27-65067f355d96",
+      "details": {
+        "actionable": false,
+        "bias_threshold": 0.2,
+        "brier_delta": 0.08,
+        "matured_min": 12,
+        "matured_n": 2,
+        "matured_window": 30,
+        "p_threshold": 0.01,
+        "performance": {},
+        "reference_brier": 0.24691429603668202,
+        "shifts": {
+          "relative_volume": {
+            "p_value": 0.06489843880402171,
+            "statistic": 0.268
+          },
+          "return1": {
+            "p_value": 0.5317018859087945,
+            "statistic": 0.16399999999999992
+          },
+          "volatility": {
+            "p_value": 0.2912541461880135,
+            "statistic": 0.2
+          }
+        },
+        "statistic_threshold": 0.4,
+        "window": 25
+      }
+    }
+  ]
+}

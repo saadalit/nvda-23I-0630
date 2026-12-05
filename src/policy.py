@@ -107,6 +107,7 @@ class Policy:
             return
         expected = {"trigger_evidence_id": job["trigger_evidence_id"], "data_version": head[1], "label_cutoff": head[0]}
         event = job["event_id"]
+        promotion = None
         try:
             data = labeled(features(bars))
             fresh = data[data.index > incumbent["trained_through"]]
@@ -140,7 +141,7 @@ class Policy:
                 pending = {"candidate": manifest, "incumbent_version": version,
                            "incumbent_sha256": incumbent["model_sha256"]}
                 self.complete(job, "PROMOTING", list(head), **pending)
-                self.finish_promotion(job | pending | {"examined": list(head)})
+                promotion = job | pending | {"examined": list(head)}
             else:
                 self.trace(event, "REJECT", "REJECTED", manifest["model_version"], incumbent_version=version,
                            trigger_evidence_id=job["trigger_evidence_id"], artifact=manifest["model_path"])
@@ -148,6 +149,8 @@ class Policy:
         except Exception as error:
             self.trace(event, "TRAIN", "FAILED", version, **expected, error=type(error).__name__)
             self.complete(job, "FAILED", list(head))
+        if promotion:
+            self.finish_promotion(promotion)
 
     def finish_promotion(self, job):
         manifest = job["candidate"]

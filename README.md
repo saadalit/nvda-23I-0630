@@ -6,6 +6,8 @@ An unattended research service that estimates the probability NVDA will close hi
 
 Clone the private repository after accepting the GitHub invitation. Use Linux or WSL with Git, Docker Engine and Compose, and DVC 3.67.1 or `uvx`. Repository access includes the two normalized NVDA snapshots. See [the DVC instructions](data/SNAPSHOTS.md) for content hashes and how to update them.
 
+[Contributor setup](CONTRIBUTING.md) covers task branches, local checks and CI ownership. The [assessment audit](docs/assessment-audit.md) maps each tool to observed evidence.
+
 ```sh
 uvx --from dvc==3.67.1 dvc pull
 sha256sum -c data/SHA256SUMS
@@ -46,6 +48,16 @@ curl -fsS -X POST http://127.0.0.1:18081/fixture/stage/4
 
 Allow the poller to acknowledge each stage before releasing the next. The first OPEN is valid, the second has a null close, and FINISHED repairs it and exposes the final outcome. Always use a fresh evidence volume or new fixture identity when repeating the same event IDs. The root Compose configuration intentionally has no simulator.
 
+To reproduce historical drift and the subsequent candidate gate using the two pulled NVDA snapshots, install the pinned app dependencies into an isolated Python 3.12 environment and run:
+
+```sh
+uv venv --python 3.12 .venv
+uv pip sync --python .venv/bin/python requirements-app.lock
+PYTHONPATH=. .venv/bin/python scripts/verify-historical-drift.py --run-dir reports/drift-$(date -u +%Y%m%dT%H%M%S)
+```
+
+The script exercises the student listener against an in-process simulator using real historical bars. It never contacts the instructor or Slack. The application suite additionally uses a controlled shift to demonstrate a passing candidate and verifies that subsequent submitted forecasts carry its hash.
+
 `/health` reports process liveness, `/ready` reports usable serving state, and `/prediction/latest` reports the latest attempted payload or HTTP 404. `/agent/status` reports OFFLINE or STARTING until replay observes WAITING, OPEN, CLOSED or FINISHED. Its `last_action` uses the assignment action enum. Prometheus scrapes `/metrics`. SQLite stores attempts, immutable outbound payloads, labels, and evidence. A separate sender retries operational evidence and a separate worker fits retraining candidates. Stop the stack with `docker compose down` to keep its data volumes for recovery.
 
 ## Evidence and limits
@@ -77,7 +89,7 @@ docker build -t nvda-market:k8s .
 bash scripts/verify-kubernetes.sh
 ```
 
-The script uses a kind cluster named `nvda-bonus` by default and creates the `nvda-bonus` namespace. Set `NVDA_KIND_CLUSTER` to reuse a local kind cluster. It deploys the real student API with probes, scales it from one to two replicas, inspects both replicas, and prints the Service endpoints. Replicas run offline and cannot start extra replay listeners. For a browser/API client, target the chosen cluster and run `kubectl -n nvda-bonus port-forward service/nvda-inspection 18000:8000`. The Compose deployment remains authoritative for replay and persistent grading evidence.
+The script uses a kind cluster named `nvda-bonus` by default and creates the `nvda-bonus` namespace. Set `NVDA_KIND_CLUSTER` to reuse a local kind cluster. It deploys the real student API with probes, scales it from one to two replicas, inspects both replicas, and prints the Service endpoints. Replicas run offline and cannot start extra replay listeners. For a browser/API client, run `kind export kubeconfig --name nvda-bonus` and `kubectl --context kind-nvda-bonus -n nvda-bonus port-forward service/nvda-inspection 18000:8000`, using your cluster name in both commands. The Compose deployment remains authoritative for replay and persistent grading evidence.
 
 ## Temporary instructor host
 

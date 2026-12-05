@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "cluster": "kind-mlops-activity",
+  "namespace": "nvda-bonus",
+  "deployment": "nvda-inspection",
+  "image": "nvda-market:k8s",
+  "replicas_before_scaling": 1,
+  "replicas_after_scaling": 2,
+  "ready_replicas": 2,
+  "ready_service_endpoints": 2,
+  "verified_endpoints_per_replica": ["/health", "/ready", "/agent/status"],
+  "model_version": "nvda-2018-02-07-0fbcfe89531b",
+  "agent_state": "OFFLINE",
+  "active_replay_listeners_in_kubernetes": 0
+}

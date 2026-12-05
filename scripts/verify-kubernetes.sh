@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+export PATH="$HOME/.local/bin:$PATH"
 cluster=${NVDA_KIND_CLUSTER:-nvda-bonus}
 namespace=nvda-bonus
 if ! kind get clusters | grep -Fxq "$cluster"; then
@@ -13,8 +14,11 @@ kubectl --kubeconfig "$config" create namespace "$namespace" --dry-run=client -o
 k=(kubectl --kubeconfig "$config" -n "$namespace")
 "${k[@]}" create configmap nvda-development-data --from-file=data/nvda.csv --dry-run=client -o yaml | "${k[@]}" apply -f -
 kind load docker-image nvda-market:k8s --name "$cluster"
+existing=$("${k[@]}" get deployment nvda-inspection --ignore-not-found -o name)
 "${k[@]}" apply -f kubernetes/nvda-inspection.yaml
-"${k[@]}" rollout restart deployment/nvda-inspection
+if [[ -n "$existing" ]]; then
+    "${k[@]}" rollout restart deployment/nvda-inspection
+fi
 "${k[@]}" rollout status deployment/nvda-inspection --timeout=150s
 "${k[@]}" scale deployment/nvda-inspection --replicas=2
 "${k[@]}" rollout status deployment/nvda-inspection --timeout=180s
