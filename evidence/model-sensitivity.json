@@ -1,0 +1,397 @@
+{
+  "dataset": "nvda-initial.csv",
+  "data_sha256": "15b1bff775cbc0267c5cd64578bcde606fea220ff40acb47a87dcc4bc60af4b5",
+  "dvc_pointer": "nvda-initial.csv.dvc",
+  "folds": [
+    {
+      "train_n": 493,
+      "train_cutoff": "2015-02-09",
+      "results": {
+        "baseline": {
+          "brier": 0.2552045795795796,
+          "accuracy": 0.46621621621621623,
+          "balanced_accuracy": 0.4663926940639269,
+          "n": 148,
+          "start": "2015-02-10",
+          "end": "2015-09-10",
+          "up_fraction": 0.5067567567567568,
+          "coverage": 1.0,
+          "paired_brier_delta": 0.0,
+          "calibration": [
+            {
+              "lower": 0.4,
+              "n": 143,
+              "mean_probability": 0.5050116550116551,
+              "observed_up": 0.5104895104895105
+            },
+            {
+              "lower": 0.6000000000000001,
+              "n": 5,
+              "mean_probability": 0.62,
+              "observed_up": 0.4
+            }
+          ]
+        },
+        "logistic": {
+          "brier": 0.2528900170768673,
+          "accuracy": 0.5,
+          "balanced_accuracy": 0.4968036529680365,
+          "n": 148,
+          "start": "2015-02-10",
+          "end": "2015-09-10",
+          "up_fraction": 0.5067567567567568,
+          "coverage": 1.0,
+          "paired_brier_delta": -0.00231456250271228,
+          "calibration": [
+            {
+              "lower": 0.4,
+              "n": 141,
+              "mean_probability": 0.5236233557569733,
+              "observed_up": 0.5106382978723404
+            },
+            {
+              "lower": 0.6000000000000001,
+              "n": 7,
+              "mean_probability": 0.62263495053568,
+              "observed_up": 0.42857142857142855
+            }
+          ]
+        },
+        "tree": {
+          "brier": 0.25480373709598314,
+          "accuracy": 0.5,
+          "balanced_accuracy": 0.497351598173516,
+          "n": 148,
+          "start": "2015-02-10",
+          "end": "2015-09-10",
+          "up_fraction": 0.5067567567567568,
+          "coverage": 1.0,
+          "paired_brier_delta": -0.00040084248359642,
+          "calibration": [
+            {
+              "lower": 0.2,
+              "n": 3,
+              "mean_probability": 0.35946867809390554,
+              "observed_up": 0.6666666666666666
+            },
+            {
+              "lower": 0.4,
+              "n": 109,
+              "mean_probability": 0.5157462574481706,
+              "observed_up": 0.48623853211009177
+            },
+            {
+              "lower": 0.6000000000000001,
+              "n": 36,
+              "mean_probability": 0.6440295311532439,
+              "observed_up": 0.5555555555555556
+            }
+          ]
+        }
+      }
+    },
+    {
+      "train_n": 641,
+      "train_cutoff": "2015-09-10",
+      "results": {
+        "baseline": {
+          "brier": 0.24976510067114097,
+          "accuracy": 0.5369127516778524,
+          "balanced_accuracy": 0.4820967146548542,
+          "n": 149,
+          "start": "2015-09-11",
+          "end": "2016-04-14",
+          "up_fraction": 0.5771812080536913,
+          "coverage": 1.0,
+          "paired_brier_delta": 0.0,
+          "calibration": [
+            {
+              "lower": 0.4,
+              "n": 138,
+              "mean_probability": 0.5496376811594202,
+              "observed_up": 0.5869565217391305
+            },
+            {
+              "lower": 0.6000000000000001,
+              "n": 11,
+              "mean_probability": 0.6227272727272729,
+              "observed_up": 0.45454545454545453
+            }
+          ]
+        },
+        "logistic": {
+          "brier": 0.24714551670686355,
+          "accuracy": 0.5302013422818792,
+          "balanced_accuracy": 0.5059985234403839,
+          "n": 149,
+          "start": "2015-09-11",
+          "end": "2016-04-14",
+          "up_fraction": 0.5771812080536913,
+          "coverage": 1.0,
+          "paired_brier_delta": -0.002619583964277365,
+          "calibration": [
+            {
+              "lower": 0.4,
+              "n": 144,
+              "mean_probability": 0.5161543448311254,
+              "observed_up": 0.5763888888888888
+            },
+            {
+              "lower": 0.6000000000000001,
+              "n": 5,
+              "mean_probability": 0.6384908775504126,
+              "observed_up": 0.6
+            }
+          ]
+        },
+        "tree": {
+          "brier": 0.24730799543000032,
+          "accuracy": 0.5771812080536913,
+          "balanced_accuracy": 0.5700442967884829,
+          "n": 149,
+          "start": "2015-09-11",
+          "end": "2016-04-14",
+          "up_fraction": 0.5771812080536913,
+          "coverage": 1.0,
+          "paired_brier_delta": -0.00245710524114057,
+          "calibration": [
+            {
+              "lower": 0.2,
+              "n": 14,
+              "mean_probability": 0.3688109974451416,
+              "observed_up": 0.5
+            },
+            {
+              "lower": 0.4,
+              "n": 102,
+              "mean_probability": 0.4933295138710028,
+              "observed_up": 0.5686274509803921
+            },
+            {
+              "lower": 0.6000000000000001,
+              "n": 33,
+              "mean_probability": 0.6882317857147172,
+              "observed_up": 0.6363636363636364
+            }
+          ]
+        }
+      }
+    },
+    {
+      "train_n": 790,
+      "train_cutoff": "2016-04-14",
+      "results": {
+        "baseline": {
+          "brier": 0.24683782267115598,
+          "accuracy": 0.5606060606060606,
+          "balanced_accuracy": 0.4914529914529915,
+          "n": 198,
+          "start": "2016-04-15",
+          "end": "2017-01-26",
+          "up_fraction": 0.5909090909090909,
+          "coverage": 1.0,
+          "paired_brier_delta": 0.0,
+          "calibration": [
+            {
+              "lower": 0.4,
+              "n": 115,
+              "mean_probability": 0.5443478260869565,
+              "observed_up": 0.5826086956521739
+            },
+            {
+              "lower": 0.6000000000000001,
+              "n": 83,
+              "mean_probability": 0.6526104417670683,
+              "observed_up": 0.6024096385542169
+            }
+          ]
+        },
+        "logistic": {
+          "brier": 0.24691429603668202,
+          "accuracy": 0.6060606060606061,
+          "balanced_accuracy": 0.5413105413105413,
+          "n": 198,
+          "start": "2016-04-15",
+          "end": "2017-01-26",
+          "up_fraction": 0.5909090909090909,
+          "coverage": 1.0,
+          "paired_brier_delta": 7.64733655259632e-05,
+          "calibration": [
+            {
+              "lower": 0.4,
+              "n": 179,
+              "mean_probability": 0.5268241216549253,
+              "observed_up": 0.5921787709497207
+            },
+            {
+              "lower": 0.6000000000000001,
+              "n": 18,
+              "mean_probability": 0.6254380171061724,
+              "observed_up": 0.6111111111111112
+            },
+            {
+              "lower": 0.8,
+              "n": 1,
+              "mean_probability": 0.9079998865735618,
+              "observed_up": 0.0
+            }
+          ]
+        },
+        "tree": {
+          "brier": 0.24758432588364432,
+          "accuracy": 0.5656565656565656,
+          "balanced_accuracy": 0.533713200379867,
+          "n": 198,
+          "start": "2016-04-15",
+          "end": "2017-01-26",
+          "up_fraction": 0.5909090909090909,
+          "coverage": 1.0,
+          "paired_brier_delta": 0.0007465032124883089,
+          "calibration": [
+            {
+              "lower": 0.2,
+              "n": 11,
+              "mean_probability": 0.37146562694990437,
+              "observed_up": 0.8181818181818182
+            },
+            {
+              "lower": 0.4,
+              "n": 109,
+              "mean_probability": 0.5063120451024594,
+              "observed_up": 0.5412844036697247
+            },
+            {
+              "lower": 0.6000000000000001,
+              "n": 78,
+              "mean_probability": 0.66668889259464,
+              "observed_up": 0.6282051282051282
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "gate": [
+    {
+      "start": "2015-02-10",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.018866457702739425,
+      "subsequent_brier_delta": 0.044414804626915466
+    },
+    {
+      "start": "2015-03-18",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.0626777028726635,
+      "subsequent_brier_delta": -0.01991356663975616
+    },
+    {
+      "start": "2015-04-23",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.004073085471864801,
+      "subsequent_brier_delta": 0.039824886462293874
+    },
+    {
+      "start": "2015-05-29",
+      "decision": "PASS",
+      "gate_brier_delta": -0.03986635240197564,
+      "subsequent_brier_delta": 0.027174229266643035
+    },
+    {
+      "start": "2015-07-06",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.028509457667956817,
+      "subsequent_brier_delta": -0.008752148500851875
+    },
+    {
+      "start": "2015-08-10",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.03891873611381591,
+      "subsequent_brier_delta": -0.03535197327106318
+    },
+    {
+      "start": "2015-09-15",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.0008223246190799116,
+      "subsequent_brier_delta": 0.01091981146794574
+    },
+    {
+      "start": "2015-10-20",
+      "decision": "PASS",
+      "gate_brier_delta": -0.07168677092069586,
+      "subsequent_brier_delta": 0.06243513267356446
+    },
+    {
+      "start": "2015-11-24",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.05895424711310038,
+      "subsequent_brier_delta": -0.009247492693851556
+    },
+    {
+      "start": "2015-12-31",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.05496779031681279,
+      "subsequent_brier_delta": 0.006913964889115554
+    },
+    {
+      "start": "2016-02-08",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.05637558551928343,
+      "subsequent_brier_delta": -0.021167581310572448
+    },
+    {
+      "start": "2016-03-15",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.057908455154591476,
+      "subsequent_brier_delta": -0.00432524361001263
+    },
+    {
+      "start": "2016-04-20",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.023052152804479475,
+      "subsequent_brier_delta": 0.01737529537585103
+    },
+    {
+      "start": "2016-05-25",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.0019066200141742429,
+      "subsequent_brier_delta": -0.018788891088153237
+    },
+    {
+      "start": "2016-06-30",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.04412001919328906,
+      "subsequent_brier_delta": 0.022761402636729183
+    },
+    {
+      "start": "2016-08-05",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.08713388356334476,
+      "subsequent_brier_delta": -0.05305598398509684
+    },
+    {
+      "start": "2016-09-12",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.0017906566648177025,
+      "subsequent_brier_delta": -0.021522313536846305
+    },
+    {
+      "start": "2016-10-17",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.04546026553725402,
+      "subsequent_brier_delta": -0.005273759530049271
+    },
+    {
+      "start": "2016-11-21",
+      "decision": "REJECT",
+      "gate_brier_delta": 0.0665446500015186,
+      "subsequent_brier_delta": -0.09104410749068503
+    }
+  ],
+  "drift": {
+    "real_development_windows": 566,
+    "flagged_windows": 346,
+    "distinct_episodes": 13,
+    "controlled_detection_delay_sessions": 9
+  },
+  "mlflow_run_id": "ec6d62c908d64e9f952628f0dbf0206c"
+}

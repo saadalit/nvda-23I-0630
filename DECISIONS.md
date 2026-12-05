@@ -23,3 +23,21 @@ The owner approved sharing both normalized NVDA snapshots with collaborators in 
 GitHub Actions validates the same app image it publishes. Local Compose is the deployment and uses a distinct project and host monitoring ports to coexist with the preparation environment. The readiness gate includes artifact verification. Live coverage and probability skill remain unknown until instructor replay.
 
 After FINISHED, only previously attempted prediction payloads are eligible for receipt recovery. Use the announced evidence cutoff as the local recovery bound because the specification gives no separate recovery duration. If no cutoff is announced, use ten minutes from observed FINISHED. Record unresolved IDs at expiry.
+
+## Follow-up evaluation protocol
+
+Use only the 1,000-row DVC snapshot for the follow-up model comparison. The
+later published 250-row holdout has already been reported and is excluded.
+Fit the existing models on expanding prefixes ending before the next fold's
+first feature date, and evaluate three disjoint chronological validation folds
+covering 50–65%, 65–80%, and 80–100% of eligible development rows. Compare
+against the prior 60 known labels clipped to [0.05, 0.95]. Report per-fold
+coverage, class balance, calibration bins and paired Brier differences.
+
+For the promotion study, use fixed 12-label evaluation windows at a 25-session
+stride. Train both versions on disjoint prior data, use the existing
+80–160-row candidate limits and 0.002 Brier gate, and compare continuing
+performance over the next 12 labels. The reference incumbent is deliberately
+fixed throughout this sensitivity study. Separately count distinct KS episodes
+on real development data and measure detection delay on a deterministic
+volatility shock.
