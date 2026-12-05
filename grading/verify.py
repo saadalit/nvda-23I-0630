@@ -18,7 +18,7 @@ def verify(root, dataset, requirements):
         raise ValueError("grading artifact SHA-256 mismatch")
     if canonical_hash(bars) != manifest["data_sha256"]:
         raise ValueError("grading dataset SHA-256 mismatch")
-    if digest(requirements.read_bytes()) != expected["requirements_sha256"]:
+    if digest(requirements.read_bytes().replace(b"\r\n", b"\n")) != expected["requirements_sha256"]:
         raise ValueError("grading dependency lock SHA-256 mismatch")
     model = Registry(root).load(manifest | {"model_path": "model.joblib"})
     frame = features(bars).loc[[expected["inference_date"]]]
