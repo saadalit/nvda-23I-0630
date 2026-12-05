@@ -25,6 +25,8 @@ class Replay:
         self.lose_response = True
         self.receipt = {"receipt_id": "receipt", "accepted_at": stamp(time()), "status": "ACCEPTED"}
         self.race = False
+        self.rate_limit = False
+        self.posted = []
 
     def __call__(self, request):
         assert request.headers["authorization"] == "Bearer mock-token"
@@ -36,6 +38,9 @@ class Replay:
                                             "bars": self.bars, **({"event_id": "new"} if self.race else {})})
         if request.url.path == "/v1/predictions":
             assert request.headers["content-type"] == "application/json"
+            self.posted.append(request.content)
+            if self.rate_limit:
+                return httpx.Response(429, headers={"Retry-After": "30"})
             body = json.loads(request.content)
             assert set(body) == {"schema_version", "roll_no", "session_id", "event_id", "symbol", "as_of",
                                  "target_date", "status", "direction", "probability_up", "model_version",
@@ -109,3 +114,21 @@ def test_tie_probability_is_down(tmp_path):
     mock = Replay()
     app = listener(tmp_path, mock)
     assert envelope(app.config, mock.event, {}, "digest", False, .5)["direction"] == "DOWN"
+
+
+def test_retry_after_and_deadline(tmp_path):
+    mock = Replay()
+    mock.rate_limit = True
+    mock.lose_response = False
+    app = listener(tmp_path, mock)
+    app.step()
+    assert len(mock.posted) == 1 and not mock.predictions
+    app.step()
+    assert len(mock.posted) == 1
+    app.resume.clear()
+    mock.rate_limit = False
+    app.step()
+    assert len(mock.posted) == 2 and mock.posted[0] == mock.posted[1]
+    mock.event.update(event_id="too-late", deadline_utc=stamp(time() - 10))
+    app.step()
+    assert len(mock.posted) == 2

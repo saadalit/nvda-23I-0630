@@ -54,3 +54,9 @@ Copy local evidence with `docker compose cp app:/evidence/. evidence/runtime/`. 
 CI runs on the repository-scoped GitHub runner. Start it in WSL with `bash scripts/setup-ci-runner.sh`. Successful main and release builds publish the tested image to private GHCR with the full commit SHA tag. The runner must remain online for new pushes to execute.
 
 This model supports simulated research. Historical performance is weak, a clean prediction can be wrong, and an unavailable or invalid snapshot can prevent a forecast. Recent data and outcomes are limited, especially early in replay. A prediction is an estimate, and returns are not guaranteed.
+
+## Temporary instructor host
+
+The optional EC2 deployment uses the same Compose API with an HTTPS gateway. The [published inspection URL](https://nvda-32-236-233-113.sslip.io/docs) is password-protected and time-limited. Share the username and password privately. The evaluator can call the five student endpoints. MLflow, Grafana, Prometheus and Alertmanager remain on the instance's loopback interfaces.
+
+Only the normalized NVDA CSV is on the host's encrypted private disk. The hosted app starts in offline mode and logs real training. When the instructor supplies replay credentials, update the private remote `.env` and recreate the app service. Export grading evidence before the scheduled EC2 termination because the root volume is deleted automatically. `aws/verify-course-host.sh` verifies authenticated readiness, the data hash and the termination schedule. The launch script is limited to the authorized project and Free plan.

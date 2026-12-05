@@ -31,7 +31,7 @@ jobs:
             --tag "nvda-ci:$GITHUB_SHA" .
       - name: Test built image
         run: |
-          docker run --rm "nvda-ci:$GITHUB_SHA" python -m pip check
+          docker run --rm "nvda-ci:$GITHUB_SHA" uv pip check --system
           docker run --rm "nvda-ci:$GITHUB_SHA" python -m pytest -q
       - name: Publish and pull the tested image
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))

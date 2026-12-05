@@ -50,7 +50,7 @@ CADDY
 
 # Transfer only committed application sources and the explicitly authorized NVDA subset.
 commit=$(git rev-parse HEAD)
-git archive "$commit" | ssh "${options[@]}" "$remote" 'tar xf - -C /opt/nvda-course'
+git archive "$commit" | ssh "${options[@]}" "$remote" 'tar xm -f - -C /opt/nvda-course'
 scp -q "${options[@]}" data/nvda.csv data/nvda.csv.dvc "$remote:/opt/nvda-course/data/"
 scp -q "${options[@]}" "$state/Caddyfile" "$remote:/opt/nvda-course/Caddyfile"
 ssh "${options[@]}" "$remote" "cd /opt/nvda-course && umask 077 && printf '%s\n' DATA_MODE=offline ROLL_NO=23I-0630 CODE_REVISION=$commit > .env && chmod 0644 Caddyfile && chmod 0644 data/nvda.csv data/nvda.csv.dvc"
