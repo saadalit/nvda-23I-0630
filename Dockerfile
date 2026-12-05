@@ -4,8 +4,8 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 CODE_REVISION=${CODE_REVISION} 
 WORKDIR /app
 COPY requirements-app.lock .
 RUN pip install --no-cache-dir -r requirements-app.lock && pip check
-COPY src src
-COPY tests tests
+COPY --chown=65532:65532 src src
+COPY --chown=65532:65532 tests tests
 RUN install -d -o 65532 -g 65532 /evidence /mlflow && touch /evidence/.volume /mlflow/.volume && chown 65532:65532 /evidence/.volume /mlflow/.volume
 ARG SOURCE_REVISION=working-tree
 ENV CODE_REVISION=${SOURCE_REVISION}

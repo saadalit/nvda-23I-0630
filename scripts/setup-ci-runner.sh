@@ -20,4 +20,5 @@ if [[ ! -f .runner ]]; then
         --name nvda-wsl --labels nvda-ci
     unset token
 fi
+umask 022
 exec ./run.sh
