@@ -410,6 +410,10 @@ networkx==3.7
     # via dvc
 notebook-shim==0.2.4
     # via jupyterlab
+exchange-calendars==4.13.4
+korean-lunar-calendar==0.4.0
+pyluach==2.3.0
+toolz==1.2.0
 numpy==2.5.5
     # via
     #   -r requirements.in
