@@ -1,0 +1,153 @@
+"""Frozen drift thresholds and asynchronous, quality-gated retraining."""
+
+import logging
+from threading import Lock
+
+import numpy as np
+from scipy.stats import ks_2samp
+
+from src.data import canonical_hash
+from src.model import FEATURES, features, fit, labeled, metrics, probabilities
+
+LOG = logging.getLogger(__name__)
+RECENT = 25
+SHIFT = .40
+SHIFT_P = .01
+PERFORMANCE_MIN = 12
+PERFORMANCE_WINDOW = 30
+BIAS = .20
+BRIER_DEGRADATION = .08
+TRAIN_MIN = 80
+TRAIN_WINDOW = 160
+VALIDATION_MIN = 12
+IMPROVEMENT = .002
+
+
+class Policy:
+    def __init__(self, store, registry, tracking):
+        self.store, self.registry, self.tracking = store, registry, tracking
+        self.lock = Lock()
+
+    def trace(self, event, action, outcome, model=None, **details):
+        self.store.put("last_action", action)
+        return self.store.event(event, action, outcome, model, details)
+
+    def observe(self, event_id, bars, frame, manifest):
+        version = manifest.get("model_version")
+        reference = manifest.get("drift_reference", {})
+        recent = frame.dropna(subset=list(FEATURES)).tail(RECENT)
+        shifts = {}
+        for feature in ("return1", "volatility", "relative_volume"):
+            if len(recent) >= RECENT and len(reference.get(feature, [])) >= 100:
+                result = ks_2samp(reference[feature], recent[feature])
+                shifts[feature] = {"statistic": float(result.statistic), "p_value": float(result.pvalue)}
+        records = sorted(self.store.get("matured", {}).values(), key=lambda row: row["target_date"])
+        errors = [row["probability"] - row["truth"] for row in records if row["model_version"] == version][-PERFORMANCE_WINDOW:]
+        performance = {}
+        if len(errors) >= PERFORMANCE_MIN:
+            performance = {"mean_error": float(np.mean(errors)), "brier": float(np.mean(np.square(errors)))}
+        baseline = manifest.get("validation_metrics", {}).get("validation", {}).get("brier")
+        distribution_shift = any(row["statistic"] >= SHIFT and row["p_value"] <= SHIFT_P for row in shifts.values())
+        degradation = bool(performance and (abs(performance["mean_error"]) >= BIAS or
+                           (baseline is not None and performance["brier"] >= baseline + BRIER_DEGRADATION)))
+        detected = distribution_shift or degradation
+        with self.lock:
+            flags = self.store.get("drift_episode", {})
+            # Distribution and matured performance episodes may begin independently.
+            new = (distribution_shift and not flags.get("distribution")) or (degradation and not flags.get("performance"))
+            outcome = "DETECTED" if detected else ("CLEAR" if shifts or performance else "UNASSESSABLE")
+            trigger = self.trace(event_id, "DRIFT_CHECK", outcome, version, actionable=new, shifts=shifts,
+                                 window=RECENT, statistic_threshold=SHIFT, p_threshold=SHIFT_P,
+                                 matured_n=len(errors), matured_min=PERFORMANCE_MIN, matured_window=PERFORMANCE_WINDOW,
+                                 performance=performance, bias_threshold=BIAS, brier_delta=BRIER_DEGRADATION,
+                                 reference_brier=baseline)
+            jobs = self.store.get("training_jobs", [])
+            if new and not any(job["event_id"] == event_id for job in jobs):
+                job = {"event_id": event_id, "trigger_evidence_id": trigger, "state": "PENDING"}
+                jobs.append(job)
+                self.trace(event_id, "RETRAIN_REQUESTED", "QUEUED", version, trigger_evidence_id=trigger,
+                           data_version=canonical_hash(bars), label_cutoff=bars[-1]["date"])
+            self.store.put("training_jobs", jobs)
+            self.store.put("drift_episode", {"distribution": distribution_shift if shifts else flags.get("distribution", False),
+                                             "performance": degradation if performance else flags.get("performance", False)})
+        return detected
+
+    def run(self, stop):
+        while not stop.is_set():
+            try:
+                self.work_once()
+            except Exception:
+                LOG.exception("Retraining worker could not process its queue")
+            stop.wait(.4)
+
+    def work_once(self):
+        with self.lock:
+            jobs = self.store.get("training_jobs", [])
+            job = next((row for row in jobs if row["state"] in ("PENDING", "BLOCKED")), None)
+        if job is None:
+            return
+        bars = self.store.get("history", [])
+        incumbent, serving = self.registry.serving()
+        if not bars or incumbent is None:
+            return
+        version = incumbent["model_version"]
+        head = (bars[-1]["date"], canonical_hash(bars), version)
+        if job.get("examined") == list(head):
+            return
+        expected = {"trigger_evidence_id": job["trigger_evidence_id"], "data_version": head[1], "label_cutoff": head[0]}
+        event = job["event_id"]
+        try:
+            data = labeled(features(bars))
+            fresh = data[data.index > incumbent["trained_through"]]
+            validation = fresh.tail(VALIDATION_MIN)
+            start = validation.index[0] if len(validation) else ""
+            train = data[data.label_date < start].tail(TRAIN_WINDOW)
+            if (len(validation) < VALIDATION_MIN or validation.label.nunique() < 2 or
+                    len(train) < TRAIN_MIN or train.label.nunique() < 2):
+                if job["state"] != "BLOCKED":
+                    self.trace(event, "TRAIN", "BLOCKED", version, **expected, validation_rows=len(validation),
+                               training_rows=len(train), required_validation=VALIDATION_MIN, required_training=TRAIN_MIN)
+                self.complete(job, "BLOCKED", list(head))
+                return
+            self.trace(event, "TRAIN", "STARTED", version, **expected, fit_through=train.label_date.max())
+            family = incumbent["family"]
+            candidate = fit(family, train)
+            candidate_p = probabilities(candidate, validation)
+            current_p = probabilities(serving, validation)
+            candidate_metrics = metrics(validation.label, candidate_p)
+            incumbent_metrics = metrics(validation.label, current_p)
+            result = {"validation": candidate_metrics, "incumbent": incumbent_metrics,
+                      "validation_start": start, "validation_end": validation.index[-1]}
+            manifest = self.registry.register(candidate, family, train, result, bars, self.tracking, f"replay:{head[1]}")
+            passed = (np.isfinite(candidate_p).all() and candidate_metrics["brier"] + IMPROVEMENT <= incumbent_metrics["brier"])
+            self.trace(event, "TRAIN", "COMPLETED", manifest["model_version"], **expected,
+                       fit_through=manifest["trained_through"], mlflow_run_id=manifest["mlflow_run_id"])
+            self.trace(event, "QUALITY_CHECK", "PASS" if passed else "FAIL", manifest["model_version"],
+                       **result, minimum_brier_improvement=IMPROVEMENT, validation_minimum=VALIDATION_MIN,
+                       incumbent_version=version, trigger_evidence_id=job["trigger_evidence_id"])
+            if passed:
+                self.registry.promote(manifest)
+                actual, _ = self.registry.serving()
+                if actual is None or actual["model_sha256"] != manifest["model_sha256"]:
+                    raise ValueError("promoted model is not active")
+                self.trace(event, "PROMOTE", "SERVING", actual["model_version"], old_model_version=version,
+                           old_model_sha256=incumbent["model_sha256"], new_model_version=actual["model_version"],
+                           new_model_sha256=actual["model_sha256"], serving_model_version=actual["model_version"],
+                           artifact=actual["model_path"], trigger_evidence_id=job["trigger_evidence_id"])
+                self.complete(job, "PROMOTED", list(head))
+            else:
+                self.trace(event, "REJECT", "REJECTED", manifest["model_version"], incumbent_version=version,
+                           trigger_evidence_id=job["trigger_evidence_id"], artifact=manifest["model_path"])
+                self.complete(job, "REJECTED", list(head))
+        except Exception as error:
+            self.trace(event, "TRAIN", "FAILED", version, **expected, error=type(error).__name__)
+            self.complete(job, "FAILED", list(head))
+
+    def complete(self, job, state, head):
+        with self.lock:
+            jobs = self.store.get("training_jobs", [])
+            for current in jobs:
+                if current["trigger_evidence_id"] == job["trigger_evidence_id"]:
+                    current.update(state=state, examined=head)
+                    break
+            self.store.put("training_jobs", jobs)

@@ -1,0 +1,21 @@
+# Engineering decisions
+
+## Data and modeling
+
+The local file contains multiple tickers. Filter NVDA with `Name` before applying the six-field contract. Preserve original bytes and use the supplied adjustment basis. XNYS sessions identify actual gaps without treating weekends or holidays as missing. The next session label cannot cross a missing bar. The production target date always comes from the instructor response.
+
+Use five features derived from completed bars and compare regularized logistic regression with a small histogram gradient boosting model. Choose using expanding chronological folds, dropping boundary labels whose observation crosses the split. Keep a final 20% holdout for reporting. For the full snapshot the tree won cross-validation by a narrow margin (Brier 0.24772 versus 0.24796). On the untouched 250-row holdout, it scored Brier 0.25996 versus 0.25078 for the causal baseline, accuracy 0.508, balanced accuracy 0.47950 and coverage 1.0. The initial snapshot independently selected logistic regression and scored Brier 0.24691 versus 0.24684. The model emits a probability with modest historical support and no implied trading return.
+
+## Adaptation and serving
+
+Compare the last 25 complete vectors with up to 250 stored training observations using KS tests on single-day returns, trailing volatility and relative log volume. Actionable input drift requires KS ≥ 0.40 and p ≤ 0.01 for any monitored feature. This combination requires a sizable empirical distribution shift while filtering small-sample noise. Monitor up to 30 matured outcomes for the current model, with a minimum of 12. Flag absolute mean probability error ≥ 0.20 or Brier degradation ≥ 0.08 relative to its validation score. These are operational heuristics with correlated inputs and small samples, so the quality gate makes the deployment decision.
+
+Deduplicate episodes, and retain blocked jobs until new authoritative history arrives. Candidate and incumbent are evaluated on the same 12 completed labeled examples strictly after the incumbent's fitting cutoff. Require both classes in the validation and training sets, at least 80 past-only fitting rows, verified serialization, and an absolute Brier improvement of at least 0.002. Fit on up to 160 recent training rows to adapt to changing conditions. A short replay can detect a shift and record blocked training before enough new labels are observable. MLflow tracks rejected as well as promoted artifacts. An atomic serving pointer with a previous artifact supports recovery without overwriting the incumbent.
+
+## Operations, risks and verification
+
+Use a policy agent with explicit tool actions instead of an external LLM dependency. A single poller persists exact wire payloads and receipts in SQLite. Prediction traffic has separate execution from evidence and candidate training. Keep the raw snapshot, immutable payload, and serialized model digest for audit. Pending acknowledgements recover via an identical retry. Invalid snapshots produce explicit abstentions and can be repaired by later authoritative windows.
+
+The user approved local-only data. Git records both DVC pointers and exact reconstruction from the instructor-provided source. The private repository and image contain application code and synthetic tests. Local volumes retain historical observations and trained artifacts.
+
+GitHub Actions validates the same app image it publishes. Local Compose is the deployment and uses a distinct project and host monitoring ports to coexist with the preparation environment. The readiness gate includes artifact verification. Live coverage and probability skill remain unknown until instructor replay.

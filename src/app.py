@@ -14,6 +14,7 @@ from prometheus_client.core import CounterMetricFamily, GaugeMetricFamily, Histo
 
 from src.data import digest, read_csv
 from src.model import Registry, train_initial
+from src.policy import Policy
 from src.replay import Config, Listener
 from src.store import Store
 
@@ -70,6 +71,8 @@ def make_app(config=None):
         app.state.settings, app.state.store, app.state.registry, app.state.metrics = settings, store, registry, metrics
         listener = None
         thread = None
+        worker = None
+        tracking = os.getenv("MLFLOW_TRACKING_URI", f"sqlite:///{(settings.evidence / 'mlflow.db').resolve()}")
 
         def bootstrap():
             try:
@@ -77,7 +80,6 @@ def make_app(config=None):
                 if registry.serving()[0] is None:
                     pointer = Path(str(settings.dataset) + ".dvc")
                     revision = f"dvc:{digest(pointer.read_bytes())}" if pointer.exists() else "external-local"
-                    tracking = os.getenv("MLFLOW_TRACKING_URI", f"sqlite:///{(settings.evidence / 'mlflow.db').resolve()}")
                     manifest = train_initial(registry, bars, tracking, revision)
                     store.event(None, "TRAIN", "COMPLETED", manifest["model_version"],
                                 {"data_sha256": manifest["data_sha256"], "label_cutoff": manifest["trained_through"]})
@@ -90,7 +92,10 @@ def make_app(config=None):
             bootstrap_thread.start()
         if settings.mode == "replay":
             history = read_csv(settings.dataset) if settings.dataset.exists() else []
-            listener = Listener(settings, store, registry, history)
+            policy = Policy(store, registry, tracking)
+            listener = Listener(settings, store, registry, history, policy)
+            worker = Thread(target=policy.run, args=(listener.stop,), daemon=True)
+            worker.start()
             thread = Thread(target=listener.run, daemon=True)
             thread.start()
         try:
@@ -99,6 +104,7 @@ def make_app(config=None):
             if listener:
                 listener.stop.set()
                 thread.join(timeout=12)
+                worker.join(timeout=8)
 
     app = FastAPI(title="NVDA Market Intelligence", lifespan=lifespan)
 
