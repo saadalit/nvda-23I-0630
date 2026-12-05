@@ -1,0 +1,36 @@
+{
+  "reviewed_source": "170eabd98c173793140a1e9fe4e4a329ef9ad8a8",
+  "compose_fixture": {
+    "image_id": "sha256:95654bfcc61dc2e884e48a85778d23aaa7b374dc812fb684109cf97f094e23be",
+    "accepted": ["PREDICTED", "ABSTAINED"],
+    "drift_checks": 2,
+    "matured_labels": 1,
+    "receipt_after_restart": "fixture-test-2",
+    "model_sha256": "0fbcfe89531b06c70ac2caa77b17667c92f786257039d07c84544c2eda5fb27f"
+  },
+  "clean_private_clone": {
+    "identity": "repository owner, empty checkout without .env or DVC cache",
+    "snapshots_verified": 2,
+    "fixed_probability_up": 0.6136802270256687,
+    "original_tracking_run": "4e8ec7bd441149418a19a2ba52a74e5f"
+  },
+  "airflow": {
+    "status": "success",
+    "dag_run": "manual__2026-12-05T07:55:58.205048+00:00",
+    "verified_serving_run": "70e1fd07f4ab4ef48931d6477cd0ca7e"
+  },
+  "kubernetes": {"ready_replicas": 2, "serving_mode": "offline", "matches_grading_artifact": true},
+  "monitoring": {"prometheus_target": "up", "grafana_panels_with_data": 9, "slack_test_id": "1eddc387", "slack_test_accepted": 2, "slack_test_failed": 0},
+  "hosted_site": {
+    "url": "https://nvda-32-236-233-113.sslip.io/",
+    "public_ipv4_tcp_ports": [80, 443],
+    "http_redirect": 308,
+    "https_unauthenticated": 401,
+    "https_authenticated": 200,
+    "modal_browser_verified": true,
+    "destination_save_and_clear_verified": true,
+    "model_mode": "offline",
+    "model_version": "nvda-2018-02-07-b625f128d0ec",
+    "expires_utc": "2026-12-12T06:02:56Z"
+  }
+}

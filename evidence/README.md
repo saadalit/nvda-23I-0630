@@ -10,3 +10,5 @@ Use `docker compose cp app:/evidence/. evidence/runtime/` to recover runtime tra
 - [Monitoring audit](monitoring-audit.json) captures live Prometheus and Grafana queries and the Slack request counter.
 - [Airflow audit](airflow-audit.json) records a successful three-task DAG run and the serving MLflow run.
 - [Kubernetes bonus](kubernetes-bonus.json) records rollout, scaling and endpoint checks on both inspection replicas.
+
+- [Follow-up model study](model-sensitivity.json) records development folds, calibration, candidate gate results and drift episodes. The original holdout remains in the model manifest.

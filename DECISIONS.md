@@ -41,3 +41,13 @@ performance over the next 12 labels. The reference incumbent is deliberately
 fixed throughout this sensitivity study. Separately count distinct KS episodes
 on real development data and measure detection delay on a deterministic
 volatility shock.
+
+The development study favored logistic Brier loss over the tree in all three
+folds and over the baseline in two. Both candidates that passed the 12-label
+gate subsequently scored worse than the fixed incumbent on the next 12 labels.
+The study flagged 346 overlapping windows across 13 distinct episodes and the
+deterministic volatility shock was detected after nine sessions. These exploratory
+results motivate a larger or repeated gate assessment before any future policy
+change. The original 250-row holdout result and grading artifact are retained.
+The study records all 19 candidate decisions, including 17 failures to pass.
+See [the tracked study export](evidence/model-sensitivity.json).
