@@ -56,6 +56,18 @@ CI runs on the repository-scoped GitHub runner. Start it in WSL with `bash scrip
 
 This model supports simulated research. Historical performance is weak, a clean prediction can be wrong, and an unavailable or invalid snapshot can prevent a forecast. Recent data and outcomes are limited, especially early in replay. A prediction is an estimate, and returns are not guaranteed.
 
+## Optional Airflow release audit
+
+With the default Compose stack healthy and both snapshots pulled, run:
+
+```sh
+python3 scripts/configure.py
+docker compose -f compose.airflow.yml -f compose.airflow.nvda.yaml up -d
+docker compose -f compose.airflow.yml -f compose.airflow.nvda.yaml exec -T airflow airflow dags test nvda_release_audit
+```
+
+The DAG verifies both data snapshots, checks the running API and metric names, then finds the serving model's finished MLflow run and lineage. Airflow is an optional verification workflow. The API's autonomous replay worker owns retraining and promotion.
+
 ## Temporary instructor host
 
 The optional EC2 deployment uses the same Compose API with an HTTPS gateway. The [published inspection URL](https://nvda-32-236-233-113.sslip.io/docs) is password-protected and time-limited. Share the username and password privately. The evaluator can call the five student endpoints. MLflow, Grafana, Prometheus and Alertmanager remain on the instance's loopback interfaces.

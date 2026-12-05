@@ -1,0 +1,12 @@
+services:
+  airflow:
+    environment:
+      NVDA_API_URL: http://app:8000
+      NVDA_TRACKING_URL: http://mlflow:5000
+    volumes:
+      - ./data:/nvda-data:ro
+    networks: [default, nvda]
+networks:
+  nvda:
+    external: true
+    name: nvda-market_default
