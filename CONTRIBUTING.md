@@ -19,3 +19,22 @@ Use focused commits, add observed checks and outstanding work to `progress.md`, 
 The default Compose startup is offline. Use the documented mock for replay features, including delayed labels, operational evidence, and retraining. The instructor supplies real replay credentials separately. Keep the private `.env`, Slack webhook, runtime snapshots, credentials, and model files out of Git.
 
 See [snapshot maintenance](data/SNAPSHOTS.md) when changing versioned development data. Run [the historical drift audit](README.md#replay-and-operational-checks), the optional Airflow audit, or the Kubernetes check when changes affect those components. The private repository contains only the normalized NVDA snapshot objects.
+
+### Verify the exact archived grading model
+
+After `dvc pull`, run this command from the repository root with an already built
+NVDA release image. Set `NVDA_RELEASE_IMAGE` to your locally built tag or the
+published image digest.
+
+```sh
+docker run --rm -v "$PWD:/checkout:ro" --workdir /checkout -e PYTHONPATH=/app "$NVDA_RELEASE_IMAGE" python grading/verify.py
+```
+
+The check verifies the artifact and canonical input SHA-256 and reproduces the
+2018-02-07 probability. The original MLflow SQLite run
+`4e8ec7bd441149418a19a2ba52a74e5f` logged the exact bytes in this package.
+The separate Compose/Airflow run `70e1fd07f4ab4ef48931d6477cd0ca7e`
+reported the same version, canonical input and cutoff. Both runs recorded
+`working-tree` as code provenance. The SHA in `grading/verification.json`
+identifies the subsequently audited source, and the dependency lock digest
+identifies the verified inference environment.
