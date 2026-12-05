@@ -9,7 +9,7 @@ ip=$(aws ec2 describe-instances --instance-ids "$instance" --profile mlops-activ
 [[ "$ip" =~ ^([0-9]{1,3}[.]){3}[0-9]{1,3}$ ]]
 host="nvda-${ip//./-}.sslip.io"
 remote="ubuntu@$ip"
-options=(-i "$state/id_ed25519" -o BatchMode=yes -o ConnectTimeout=8
+options=(-i "$state/id_ed25519" -o BatchMode=yes -o ConnectTimeout=10 -o ConnectionAttempts=3
          -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$state/known_hosts")
 for attempt in $(seq 1 36); do
     if ssh "${options[@]}" "$remote" 'test -f /opt/nvda-course/.bootstrap-complete' 2>/dev/null; then
@@ -34,16 +34,17 @@ $host {
     basic_auth {
         instructor $hash
     }
-    @read method GET HEAD
-    handle @read {
-        @endpoints path /health /ready /prediction/latest /agent/status /metrics /docs /openapi.json
-        reverse_proxy @endpoints 127.0.0.1:8000 {
+    route {
+        @endpoint {
+            method GET HEAD
+            path /health /ready /prediction/latest /agent/status /metrics /docs /openapi.json
+        }
+        reverse_proxy @endpoint 127.0.0.1:8000 {
             header_up -Authorization
         }
         redir / /docs 302
         respond 404
     }
-    respond 405
 }
 CADDY
 

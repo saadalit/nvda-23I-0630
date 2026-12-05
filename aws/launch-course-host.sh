@@ -17,7 +17,7 @@ if [[ -s "$state/instance-id" ]]; then
 fi
 
 [[ -f "$state/id_ed25519" ]] || ssh-keygen -q -t ed25519 -N '' -f "$state/id_ed25519"
-ssh_ip=$(curl -4fsS --max-time 10 https://checkip.amazonaws.com)
+ssh_ip=$(curl -4fsS --noproxy '*' --max-time 10 https://checkip.amazonaws.com)
 [[ "$ssh_ip" =~ ^([0-9]{1,3}[.]){3}[0-9]{1,3}$ ]]
 key=nvda-23i0630-week
 group_name=nvda-23i0630-week
