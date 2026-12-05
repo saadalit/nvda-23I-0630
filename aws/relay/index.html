@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NVDA Market Intelligence</title>
+  <link rel="stylesheet" href="/destination.css">
+  <script src="/destination.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>NVDA Market Intelligence</h1>
+    <p id="status" role="status">Checking delivery settings?</p>
+    <nav aria-label="Service">
+      <button id="edit">Set POST destination</button>
+      <a href="/docs">API documentation</a>
+    </nav>
+  </main>
+  <dialog id="settings" aria-labelledby="title">
+    <form>
+      <h2 id="title">POST destination</h2>
+      <p>Send copies of new accepted predictions and agent evidence to your API.</p>
+      <label for="url">API base URL</label>
+      <input id="url" type="url" placeholder="https://api.example.com" autocomplete="off" spellcheck="false">
+      <p class="hint">Use a public HTTPS URL reachable from EC2. Leave blank to pause forwarding.</p>
+      <p id="error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="button" id="close">Cancel</button>
+        <button type="submit" id="save">Save destination</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,16 @@
+services:
+  destination:
+    image: ${NVDA_RELAY_IMAGE:-nvda-market:local}
+    restart: unless-stopped
+    command: ["python", "/relay/relay.py"]
+    ports: ["127.0.0.1:18083:8080"]
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - ./aws/relay:/relay:ro
+      # SQLite mode=ro still needs directory access for WAL shared memory.
+      - evidence:/course-evidence
+      - nvda-destination:/evidence
+volumes:
+  nvda-destination:
