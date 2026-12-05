@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from time import time
 
 import httpx
+import pytest
 
 from src.model import Registry
 from src.replay import Config, Listener, envelope
@@ -25,7 +26,7 @@ class Replay:
         self.lose_response = True
         self.receipt = {"receipt_id": "receipt", "accepted_at": stamp(time()), "status": "ACCEPTED"}
         self.race = False
-        self.rate_limit = False
+        self.prediction_error = None
         self.posted = []
 
     def __call__(self, request):
@@ -39,8 +40,8 @@ class Replay:
         if request.url.path == "/v1/predictions":
             assert request.headers["content-type"] == "application/json"
             self.posted.append(request.content)
-            if self.rate_limit:
-                return httpx.Response(429, headers={"Retry-After": "30"})
+            if self.prediction_error:
+                return httpx.Response(self.prediction_error, headers={"Retry-After": "30"})
             body = json.loads(request.content)
             assert set(body) == {"schema_version", "roll_no", "session_id", "event_id", "symbol", "as_of",
                                  "target_date", "status", "direction", "probability_up", "model_version",
@@ -116,9 +117,10 @@ def test_tie_probability_is_down(tmp_path):
     assert envelope(app.config, mock.event, {}, "digest", False, .5)["direction"] == "DOWN"
 
 
-def test_retry_after_and_deadline(tmp_path):
+@pytest.mark.parametrize("status", (429, 503))
+def test_retry_after_and_deadline(tmp_path, status):
     mock = Replay()
-    mock.rate_limit = True
+    mock.prediction_error = status
     mock.lose_response = False
     app = listener(tmp_path, mock)
     app.step()
@@ -126,9 +128,32 @@ def test_retry_after_and_deadline(tmp_path):
     app.step()
     assert len(mock.posted) == 1
     app.resume.clear()
-    mock.rate_limit = False
+    mock.prediction_error = None
     app.step()
     assert len(mock.posted) == 2 and mock.posted[0] == mock.posted[1]
     mock.event.update(event_id="too-late", deadline_utc=stamp(time() - 10))
     app.step()
     assert len(mock.posted) == 2
+
+
+@pytest.mark.parametrize("status", (401, 403, 409, 422))
+def test_permanent_prediction_errors_stop_identical_retries(tmp_path, status):
+    mock = Replay()
+    mock.prediction_error = status
+    app = listener(tmp_path, mock)
+    app.step()
+    app.step()
+    assert len(mock.posted) == 1
+    item = app.store.item("prediction", "evt1")
+    assert item["stopped"] and item["receipt"] is None
+    attempt = json.loads((tmp_path / "predictions.jsonl").read_text().splitlines()[0])
+    assert attempt["http_status"] == status and attempt["receipt"] is None
+
+
+def test_evidence_deadline_stops_uploads(tmp_path):
+    mock = Replay()
+    app = listener(tmp_path, mock)
+    app.store.event("evt1", "DRIFT_CHECK", "CLEAR")
+    app.evidence_cutoff = time() - 1
+    app.send(app.store.pending("evidence")[0])
+    assert not mock.evidence

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PATH="$HOME/.local/bin:$PATH"
 checkout=$(mktemp -d)
-git clone --quiet --no-local --single-branch --branch "$(git branch --show-current)" . "$checkout"
+revision=$(git rev-parse HEAD)
+git clone --quiet --no-local --no-checkout . "$checkout"
 cd "$checkout"
+git checkout --quiet --detach "$revision"
 test ! -e data/nvda.csv
 test ! -e data/nvda-initial.csv
 test ! -e .dvc/cache
