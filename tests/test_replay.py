@@ -84,7 +84,9 @@ def test_url_only_discovers_session_and_recovers_exact_post(tmp_path, monkeypatc
         store = Store(tmp_path, config.roll_no, "")
         return Listener(config, store, Registry(tmp_path), [], transport=httpx.MockTransport(mock))
 
+    now = time()
     first = new_listener()
+    first.now = lambda: now
     mock.event["session_id"] = None
     with pytest.raises(ValueError, match="unexpected replay identity"):
         first.step()
@@ -98,7 +100,7 @@ def test_url_only_discovers_session_and_recovers_exact_post(tmp_path, monkeypatc
 
     mock.event["phase"] = "CLOSED"
     restarted = new_listener()
-    restarted.now = lambda: time() + 2
+    restarted.now = lambda: now + 2
     restarted.step()
     assert mock.posted[0] == mock.posted[1]
     assert restarted.store.get("last_receipt_id") == "receipt"
