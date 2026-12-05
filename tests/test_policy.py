@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from src.model import Registry, features, fit, labeled
-from src.policy import Policy
+from src.policy import Policy, volume_skew_check
 from src.store import Store
 
 
@@ -116,3 +116,37 @@ def test_drift_trigger_is_durable_with_its_job(tmp_path, monkeypatch, after_comm
     assert actionable[0]["evidence_id"] == requests[0]["details"]["trigger_evidence_id"] == jobs[0]["trigger_evidence_id"]
     if after_commit:
         assert before[0]["payload"] == store.item("evidence", before[0]["id"])["payload"]
+
+
+def test_volume_skew_uses_fitting_history_and_detects_tail():
+    bars = synthetic_history(False)
+    cutoff = bars[164]["date"]
+    stable = features(bars[:165])
+    ref = labeled(stable)["volume"].tail(250).tolist()
+    assert not volume_skew_check(stable, {"volume": ref}, cutoff)["detected"]
+
+    shifted = [dict(bar) for bar in bars[:177]]
+    shifted[-1]["volume"] *= 100_000
+    result = volume_skew_check(features(shifted), {}, cutoff)
+    assert result["detected"] and result["observed"] > result["reference_high"]
+    assert result["reference_rows"] == len(ref) and result["reference_source"] == "historical_cutoff"
+    assert not volume_skew_check(features(shifted[-20:]), {"volume": ref}, cutoff)
+
+
+
+def test_bad_snapshot_holds_pending_promotion(tmp_path, monkeypatch):
+    store = Store(tmp_path, "001", "demo")
+    registry = Registry(tmp_path)
+    policy = Policy(store, registry, "")
+    job = {"event_id": "skewed", "trigger_evidence_id": "volume-alert", "state": "PROMOTING",
+           "candidate": {"model_version": "candidate"}}
+    store.put("training_jobs", [job])
+    store.put("market_snapshot", {"quality": "INVALID"})
+
+    def cannot_promote(_):
+        pytest.fail("a candidate must not replace the incumbent while data quality is compromised")
+
+    monkeypatch.setattr(registry, "promote", cannot_promote)
+    policy.work_once()
+    policy.finish_promotion(job)
+    assert store.get("training_jobs")[0]["state"] == "PROMOTING"

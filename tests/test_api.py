@@ -20,6 +20,8 @@ def test_offline_inspection_contract(tmp_path, monkeypatch):
         assert set(state) == {"roll_no", "last_event_id", "state", "last_action", "model_version",
                               "drift_detected", "last_receipt_id"}
         assert state["state"] == "OFFLINE"
+        assert client.get("/market/status").json() == {"mode": "offline", "session": None,
+                                                       "snapshot": None, "adaptation_paused": False}
         metrics = client.get("/metrics").text
         for name in ("nvda_predictions_total", "nvda_data_validation_failures_total", "nvda_drift_detected",
                      "nvda_drift_assessment", "nvda_model_retrains_total", "nvda_prediction_latency_seconds",

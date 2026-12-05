@@ -69,7 +69,7 @@ def session_date(value, calendar=None):
     return value
 
 
-def validate(bars, as_of=None):
+def validate(bars, as_of=None, *, contiguous=False):
     if not isinstance(bars, list) or not bars:
         raise InvalidData("empty or missing bars")
     previous = ""
@@ -88,6 +88,11 @@ def validate(bars, as_of=None):
             raise InvalidData(f"{day}: volume must be a nonnegative integer")
     if as_of is not None and previous != as_of:
         raise InvalidData("last bar does not match as_of")
+    if contiguous:
+        first = bars[0]["date"]
+        sessions = calendar_for(first, previous).sessions_in_range(first, previous)
+        if len(sessions) != len(bars):
+            raise InvalidData("snapshot is missing a trading session inside its date range")
     return bars
 
 

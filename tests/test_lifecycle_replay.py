@@ -44,12 +44,31 @@ def test_listener_drives_retraining_and_uses_promoted_model(tmp_path):
     worker = Thread(target=agent.policy.run, args=(stop,), daemon=True)
     worker.start()
     try:
-        release(fake, shifted, 176)
+        skewed = [row.copy() for row in shifted]
+        skewed[176]["volume"] *= 100_000
+        release(fake, skewed, 176)
         agent.step()
         job = wait_state(agent.store, "BLOCKED")
         first = json.loads(fake.predictions["ev-176"])
         assert first["status"] == "PREDICTED"
         assert first["drift_detected"] and first["model_sha256"] == incumbent["model_sha256"]
+
+        shift = next(json.loads(item["payload"]) for item in agent.store.pending("evidence")
+                     if json.loads(item["payload"])["evidence_id"] == job["trigger_evidence_id"])
+        assert shift["details"]["volume_skew"]["detected"]
+        assert agent.store.get("market_snapshot")["previous"]["date"] == shifted[175]["date"]
+        assert agent.store.get("market_session")["next_session"] == shifted[177]["date"]
+
+        invalid = [row.copy() for row in skewed]
+        invalid[177]["volume"] = None
+        release(fake, invalid, 177)
+        agent.step()
+        abstention = json.loads(fake.predictions["ev-177"])
+        assert abstention["reason_code"] == "INVALID_DATA" and not abstention["drift_detected"]
+        assert agent.store.get("market_snapshot")["quality"] == "INVALID"
+        assert agent.store.get("history")[-1]["date"] == shifted[176]["date"]
+        assert len(agent.store.get("training_jobs")) == 1
+        assert agent.registry.serving()[0]["model_sha256"] == incumbent["model_sha256"]
 
         later = len(shifted) - 3
         release(fake, shifted, later)

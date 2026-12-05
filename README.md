@@ -125,3 +125,13 @@ GET and HEAD without credentials and reflects the running API's health.
 Other paths on TCP 80 redirect to HTTPS. The owner can install this probe
 with `bash aws/enable-course-http-health.sh` from the existing course setup.
 The pre-change gateway configuration is kept as `Caddyfile.before-http-health`.
+
+
+### Instructor replay inspection
+
+`GET /market/status` reports the observed phase, event, server-supplied next
+session and current/previous completed OHLCV bars after snapshot validation.
+An invalid snapshot reports its quality error without presenting its bars as
+valid. Offline mode has no instructor session. Grafana includes a volume
+skewness plot alongside the existing drift state and retraining outcomes.
+See [policy decisions](DECISIONS.md) for the reference and promotion rules.

@@ -3,6 +3,7 @@
 import json
 import math
 import os
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -12,7 +13,7 @@ from time import monotonic, time
 
 import httpx
 
-from src.data import InvalidData, canonical_hash, merge_history, session_date, validate
+from src.data import FIELDS, InvalidData, canonical_hash, merge_history, session_date, validate
 from src.model import FEATURES, features, probabilities
 
 
@@ -171,6 +172,8 @@ class Listener:
                 self.trace(event["event_id"], "ERROR", "INVALID_EVENT_METADATA", error=str(error))
                 return
             self.store.put("last_event_id", event["event_id"])
+        self.store.put("market_session", {key: event.get(key) for key in
+                                         ("phase", "event_id", "as_of", "next_session", "deadline_utc")})
         if phase == "WAITING":
             return
         if phase == "FINISHED":
@@ -234,14 +237,31 @@ class Listener:
                                                 "model_version": accepted["model_version"]}
         self.store.put("matured", labels)
 
+    def record_snapshot(self, event, quality, bars=None, error=None):
+        inspection = {"event_id": event["event_id"], "as_of": event["as_of"], "quality": quality,
+                      "current": None, "previous": None, "error": error}
+        if bars:
+            inspection["current"] = {key: bars[-1][key] for key in FIELDS}
+            if len(bars) > 1:
+                inspection["previous"] = {key: bars[-2][key] for key in FIELDS}
+        with self.policy.lock if self.policy else nullcontext():
+            self.store.put("market_snapshot", inspection)
+
     def finalize(self, event):
+        self.record_snapshot(event, "PENDING")
         result, reference = self.fetch(event)
         if result is None:
             return False
         try:
-            self.update_history(validate(result["bars"], event["as_of"]))
-        except (KeyError, InvalidData) as error:
+            bars = validate(result.get("bars"), event["as_of"], contiguous=True)
+            self.update_history(bars)
+        except InvalidData as error:
+            self.record_snapshot(event, "INVALID", error=str(error))
             self.trace(None, "VALIDATE", "INVALID", error=str(error), snapshot=reference)
+            self.trace(None, "DRIFT_CHECK", "UNASSESSABLE", reason="INVALID_DATA")
+            self.store.put("drift_detected", False)
+        else:
+            self.record_snapshot(event, "VALID", bars)
         return True
 
     def recovery_pending(self):
@@ -268,6 +288,7 @@ class Listener:
         if self.now() >= deadline:
             return
         event_id = event["event_id"]
+        self.record_snapshot(event, "PENDING")
         result, reference = self.fetch(event)
         if result is None:
             return
@@ -286,11 +307,13 @@ class Listener:
                 raise InvalidData("snapshot cannot be canonically serialized") from error
             if len(bars) > 1500:
                 raise InvalidData("more than 1500 bars")
-            validate(bars, event["as_of"])
+            validate(bars, event["as_of"], contiguous=True)
             self.update_history(bars)
+            self.record_snapshot(event, "VALID", bars)
             self.trace(event_id, "VALIDATE", "OK", version, rows=len(bars), data_sha256=sha)
         except InvalidData as error:
             reason = "INVALID_DATA"
+            self.record_snapshot(event, "INVALID", error=str(error))
             self.trace(event_id, "VALIDATE", "INVALID", version, error=str(error), snapshot=reference, data_sha256=sha)
             self.trace(event_id, "DRIFT_CHECK", "UNASSESSABLE", version, reason=reason)
         else:

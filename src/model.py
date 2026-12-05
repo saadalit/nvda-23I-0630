@@ -154,7 +154,7 @@ class Registry:
                         "trained_through": train.label_date.max(), "data_sha256": canonical_hash(bars),
                         "dvc_revision": revision, "mlflow_run_id": run.info.run_id, "family": family,
                         "validation_metrics": validation,
-                        "drift_reference": {feature: train[feature].tail(250).tolist() for feature in FEATURES}}
+                        "drift_reference": {feature: train[feature].tail(250).tolist() for feature in (*FEATURES, "volume")}}
             mlflow.log_params({"family": family, "seed": SEED, "features": ",".join(FEATURES),
                                "rows": len(train), "data_sha256": manifest["data_sha256"],
                                "dvc_revision": revision, "trained_through": manifest["trained_through"],
