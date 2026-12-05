@@ -10,3 +10,7 @@ reports/
 !terraform.tfvars.example
 __pycache__/
 *.pem
+/data/*.csv
+/instructions/
+/evidence/runtime/
+.pytest_cache/

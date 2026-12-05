@@ -3,4 +3,5 @@
 | Task | Status | Verification and evidence | Next step |
 |---|---|---|---|
 | Planning | In progress | Reviewed both instruction files. Source CSV has 1,259 NVDA rows, 2013-02-08 to 2018-02-07. Existing private repo uses manual preparation workflows. WSL has Docker Compose 2.40.3, Python 3.12.3 and DVC 3.67.1. | Verify dependencies and normalize data. |
-| Release inputs | Awaiting user/instructor | Requested roll number, data and private distribution confirmation, repository rename and Slack approval. | Proceed with local and mock work in parallel. Instructor challenge and replay credentials arrive separately. |
+| Release inputs | Partially resolved | User confirmed `23I-0630`, local-only data, private repository rename, and labeled test alerts in `#mlops-alerts`. GitHub confirmed the repo remains private after rename. | Instructor challenge, access identity, and real replay credentials remain pending. |
+| Data | Verified locally | `python -m pytest -q tests/test_data.py` passed 10 checks. DVC tracks 1,000 and 1,259 row snapshots derived from the original CSV. | Verify clean recovery from local input and train both revisions. |
