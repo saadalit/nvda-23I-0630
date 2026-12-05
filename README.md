@@ -166,6 +166,9 @@ the earlier preparation activity and should be selected explicitly.
 
 This SHA identifies the tested application image deployed on EC2.
 
+**Previous commit on `main`** · [`12ebe5fafc585c06db351b3e278be1496c2cb7d6`](https://github.com/saadalit/nvda-23I-0630/commit/12ebe5fafc585c06db351b3e278be1496c2cb7d6)
+· [Latest commit on `main`](https://github.com/saadalit/nvda-23I-0630/commits/main/)
+
 | Item | Location |
 |---|---|
 | Grading metadata, commands, and required paths | [submission.json](submission.json) |
