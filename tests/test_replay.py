@@ -16,7 +16,8 @@ def stamp(t):
 
 
 class Replay:
-    def __init__(self):
+    def __init__(self, authorization="Bearer mock-token"):
+        self.authorization = authorization
         self.event = {"session_id": "demo", "event_id": "evt1", "as_of": "2025-03-06",
                       "next_session": "2025-03-07", "deadline_utc": stamp(time() + 90), "symbol": "NVDA",
                       "mode": "REPLAY", "poll_seconds": 5, "phase": "OPEN"}
@@ -30,7 +31,7 @@ class Replay:
         self.posted = []
 
     def __call__(self, request):
-        assert request.headers["authorization"] == "Bearer mock-token"
+        assert request.headers.get("authorization") == self.authorization
         if request.url.path == "/v1/session":
             return httpx.Response(200, json=self.event)
         if request.url.path == "/v1/bars":
@@ -68,6 +69,61 @@ class Replay:
 def listener(tmp_path, mock):
     config = Config("001", "replay", tmp_path / "nvda.csv", tmp_path, "http://mock", "mock-token", "demo", 5, 750)
     return Listener(config, Store(tmp_path, "001", "demo"), Registry(tmp_path), [], transport=httpx.MockTransport(mock))
+
+
+def test_url_only_discovers_session_and_recovers_exact_post(tmp_path, monkeypatch):
+    monkeypatch.setenv("MARKET_API_URL", "http://mock/v1/")
+    monkeypatch.setenv("ROLL_NO", "001")
+    for name in ("DATA_MODE", "MARKET_API_TOKEN", "SESSION_ID"):
+        monkeypatch.delenv(name, raising=False)
+    config = Config.load()
+    assert (config.mode, config.url, config.token, config.session) == ("replay", "http://mock", "", "")
+    mock = Replay(authorization=None)
+
+    def new_listener():
+        store = Store(tmp_path, config.roll_no, "")
+        return Listener(config, store, Registry(tmp_path), [], transport=httpx.MockTransport(mock))
+
+    now = time()
+    first = new_listener()
+    first.now = lambda: now
+    mock.event["session_id"] = None
+    with pytest.raises(ValueError, match="unexpected replay identity"):
+        first.step()
+    assert not mock.posted and not first.session_ready.is_set()
+
+    mock.event["session_id"] = "demo"
+    first.step()
+    assert first.session_ready.is_set() and first.store.identity == ("001", "demo")
+    assert json.loads(mock.posted[0])["session_id"] == "demo"
+    assert Store(tmp_path, "001", "").get("market_session_binding") == {"url": "http://mock", "session_id": "demo"}
+
+    mock.event["phase"] = "CLOSED"
+    restarted = new_listener()
+    restarted.now = lambda: now + 2
+    restarted.step()
+    assert mock.posted[0] == mock.posted[1]
+    assert restarted.store.get("last_receipt_id") == "receipt"
+    for item in restarted.store.pending("evidence"):
+        restarted.send(item)
+    assert any(json.loads(post)["session_id"] == "demo" for post in mock.evidence.values())
+
+    mock.event.update(session_id="another-session", event_id="evt2", phase="OPEN")
+    restarted.step()
+    assert not restarted.session_ready.is_set() and len(mock.posted) == 2
+
+
+def test_mode_selection_and_bearer_tls_requirement(monkeypatch):
+    for name in ("MARKET_API_URL", "DATA_MODE", "MARKET_API_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    assert Config.load().mode == "offline"
+    monkeypatch.setenv("MARKET_API_URL", "http://lab.example.com")
+    assert Config.load().mode == "replay"
+    monkeypatch.setenv("MARKET_API_TOKEN", "legacy-token")
+    with pytest.raises(ValueError, match="requires HTTPS"):
+        Config.load()
+    monkeypatch.setenv("DATA_MODE", "offline")
+    assert Config.load().mode == "offline"
 
 
 def test_restart_recovers_exact_payload_in_closed_and_evidence_after_finished(tmp_path):

@@ -53,7 +53,7 @@ commit=$(git rev-parse HEAD)
 git archive "$commit" | ssh "${options[@]}" "$remote" 'tar xm -f - -C /opt/nvda-course'
 scp -q "${options[@]}" data/nvda.csv data/nvda.csv.dvc "$remote:/opt/nvda-course/data/"
 scp -q "${options[@]}" "$state/Caddyfile" "$remote:/opt/nvda-course/Caddyfile"
-ssh "${options[@]}" "$remote" "cd /opt/nvda-course && umask 077 && printf '%s\n' DATA_MODE=offline ROLL_NO=23I-0630 CODE_REVISION=$commit > .env && chmod 0644 Caddyfile && chmod 0644 data/nvda.csv data/nvda.csv.dvc"
+ssh "${options[@]}" "$remote" "cd /opt/nvda-course && umask 077 && printf '%s\n' DATA_MODE= ROLL_NO=23I-0630 CODE_REVISION=$commit > .env && chmod 0644 Caddyfile && chmod 0644 data/nvda.csv data/nvda.csv.dvc"
 printf 'machine %s login instructor password %s\n' "$host" "$(cat "$password_file")" > "$state/https.netrc"
 printf 'URL: https://%s/docs\nUsername: instructor\nPassword: %s\n' "$host" "$(cat "$password_file")" > secrets/ec2-instructor-access.txt
 printf '%s\n' "$host" > "$state/host"

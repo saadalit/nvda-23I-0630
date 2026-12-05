@@ -1,10 +1,10 @@
 services:
   app:
     environment:
-      DATA_MODE: replay
+      DATA_MODE: ""
       MARKET_API_URL: http://mock:8081
-      MARKET_API_TOKEN: local-fixture
-      SESSION_ID: local-fixture
+      MARKET_API_TOKEN: ""
+      SESSION_ID: ""
       POLL_SECONDS: "1"
     depends_on:
       mock:
