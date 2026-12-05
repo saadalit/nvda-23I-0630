@@ -12,13 +12,20 @@ ssh "${options[@]}" "ubuntu@$ip" bash -s -- "$host" "$ip" <<'REMOTE'
 set -euo pipefail
 cd /opt/nvda-course
 compose=(sudo docker compose -f compose.yaml -f aws/compose.course.yaml)
-if ! grep -q '^# NVDA public HTTP probe$' Caddyfile; then
+if ! grep -q '^# NVDA public HTTP probe v2$' Caddyfile; then
     umask 077
-    cp -p Caddyfile Caddyfile.before-http-health
-    trap 'cat Caddyfile.before-http-health > Caddyfile; "${compose[@]}" restart gateway' ERR
+    backup=Caddyfile.before-http-health
+    if grep -q '^# NVDA public HTTP probe$' Caddyfile; then
+        backup=Caddyfile.before-http-head
+    fi
+    cp -p Caddyfile "$backup"
+    trap 'cat "$backup" > Caddyfile; "${compose[@]}" restart gateway' ERR
+    if [[ "$backup" == Caddyfile.before-http-head ]]; then
+        sed '/^# NVDA public HTTP probe$/,$d' "$backup" > Caddyfile
+    fi
     cat >> Caddyfile <<CADDY
 
-# NVDA public HTTP probe
+# NVDA public HTTP probe v2
 http://$1, http://$2 {
     @health {
         method GET HEAD
@@ -26,6 +33,7 @@ http://$1, http://$2 {
     }
     handle @health {
         reverse_proxy 127.0.0.1:8000 {
+            method GET
             header_up -Authorization
             @healthy status 200
             handle_response @healthy {
@@ -44,6 +52,7 @@ CADDY
     "${compose[@]}" restart gateway
     curl -fsS --retry 5 --retry-all-errors -H "Host: $2" http://127.0.0.1/health |
       python3 -c 'import json, sys; assert json.load(sys.stdin) == {"status": "ok"}'
+    curl -fsSI -H "Host: $2" http://127.0.0.1/health >/dev/null
     trap - ERR
 fi
 REMOTE
