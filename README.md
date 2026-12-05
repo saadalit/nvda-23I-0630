@@ -160,6 +160,12 @@ the earlier preparation activity and should be selected explicitly.
 
 ## Submission
 
+**Verified submission release** · `281d2caac8c8a7ac9eabbf148155f19054c9c0a4`
+([commit](https://github.com/saadalit/nvda-23I-0630/commit/281d2caac8c8a7ac9eabbf148155f19054c9c0a4) ·
+[release CI](https://github.com/saadalit/nvda-23I-0630/actions/runs/47502729415))
+
+This SHA identifies the tested application image deployed on EC2.
+
 | Item | Location |
 |---|---|
 | Grading metadata, commands, and required paths | [submission.json](submission.json) |
