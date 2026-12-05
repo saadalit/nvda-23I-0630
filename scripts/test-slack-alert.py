@@ -10,13 +10,14 @@ import urllib.error
 import uuid
 
 parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--alertmanager-url', default='http://localhost:9093', help='Alertmanager base URL')
 parser.add_argument('--send', action='store_true', help='Explicitly authorize Slack test notifications')
 parser.add_argument('--resolve-existing', action='store_true', help='Resolve a previously posted test without another firing notification')
 args = parser.parse_args()
 if not args.send:
     parser.error('--send is required because this test posts notifications to Slack')
 
-base = 'http://localhost:9093'
+base = args.alertmanager_url.rstrip('/')
 def request(path, payload=None):
     body = None if payload is None else json.dumps(payload).encode()
     req = urllib.request.Request(base+path, data=body, headers={'Content-Type': 'application/json'})

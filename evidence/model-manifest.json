@@ -1,4 +1,6 @@
 {
+  "collaborator_artifact": "grading/model.joblib.dvc",
+  "collaborator_verifier": "grading/verify.py",
   "model_path": "evidence/runtime/models/nvda-2018-02-07-0fbcfe89531b.joblib",
   "model_version": "nvda-2018-02-07-0fbcfe89531b",
   "model_sha256": "0fbcfe89531b06c70ac2caa77b17667c92f786257039d07c84544c2eda5fb27f",

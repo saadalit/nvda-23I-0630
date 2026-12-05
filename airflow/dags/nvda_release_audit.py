@@ -12,10 +12,12 @@ import pendulum
 from airflow.sdk import dag, task
 
 
-def http(url, payload=None):
+def http(url, payload=None, *, binary=False):
     request = Request(url, data=json.dumps(payload).encode() if payload is not None else None,
                       headers={"Content-Type": "application/json"} if payload is not None else {})
     with urlopen(request, timeout=10) as response:
+        if binary:
+            return response.read()
         if "application/json" in response.headers.get("content-type", ""):
             return json.load(response)
         return response.read().decode()
@@ -59,18 +61,31 @@ def nvda_release_audit():
 
     @task
     def verify_mlflow(model_version, snapshots):
-        base = os.environ["NVDA_TRACKING_URL"] + "/api/2.0/mlflow"
-        experiment = http(base + "/experiments/get-by-name?" + urlencode({"experiment_name": "nvda-direction"}))
-        body = {"experiment_ids": [experiment["experiment"]["experiment_id"]], "max_results": 100,
-                "filter": f"attributes.run_name = '{model_version}'"}
-        result = http(base + "/runs/search", body)
-        for run in result.get("runs", []):
-            params = {entry["key"]: entry["value"] for entry in run["data"].get("params", [])}
-            lineage = {"trained_through", "data_sha256", "dvc_revision"}
-            if run["info"]["status"] == "FINISHED" and lineage <= params.keys():
-                return {"serving_model": model_version, "run_id": run["info"]["run_id"],
-                        "trained_through": params["trained_through"], "snapshots": snapshots}
-        raise ValueError("no finished MLflow run matches the serving model and lineage")
+        registry = Path("/nvda-evidence")
+        pointers = json.loads((registry / "serving.json").read_text(encoding="utf-8"))
+        serving = next((model for model in (pointers.get("active"), pointers.get("previous"))
+                        if model and model["model_version"] == model_version), None)
+        if serving is None:
+            raise ValueError("serving API and mounted registry disagree")
+        run_id = serving["mlflow_run_id"]
+        tracking = os.environ["NVDA_TRACKING_URL"]
+        result = http(tracking + "/api/2.0/mlflow/runs/get?" + urlencode({"run_id": run_id}))["run"]
+        params = {entry["key"]: entry["value"] for entry in result["data"].get("params", [])}
+        lineage = ("trained_through", "data_sha256", "dvc_revision")
+        if result["info"]["status"] != "FINISHED" or any(params.get(key) != serving[key] for key in lineage):
+            raise ValueError("tracking run and serving model lineage disagree")
+        uri = result["info"]["artifact_uri"]
+        if not uri.startswith("mlflow-artifacts:/"):
+            raise ValueError("Expected an artifact URI served by this MLflow instance")
+        name = Path(serving["model_path"]).name
+        artifact = http(tracking + "/api/2.0/mlflow-artifacts/artifacts/" +
+                        uri.removeprefix("mlflow-artifacts:/") + "/" + name, binary=True)
+        sha = hashlib.sha256(artifact).hexdigest()
+        local_sha = hashlib.sha256((registry / serving["model_path"]).read_bytes()).hexdigest()
+        if sha != serving["model_sha256"] or local_sha != sha:
+            raise ValueError("Tracking artifact and serving artifact hash disagree")
+        return {"serving_model": model_version, "run_id": run_id, "model_sha256": sha,
+                "trained_through": params["trained_through"], "snapshots": snapshots}
 
     verify_mlflow(verify_service(), verify_snapshots())
 

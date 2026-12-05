@@ -27,3 +27,4 @@
 | FINISHED receipt recovery | Verified | 14 replay tests passed, including lost ACK, 429/503 across restart, permanent rejection and cutoff. | task/22-finished-receipt-recovery |
 | Exchange calendar | Verified | Data, replay and model suite passed 28 tests. Rejects holiday snapshots, re-polls invalid event metadata and accepts actual early-close sessions. | task/23-exchange-session-validation |
 | Hosted POST destination | Live and verified | Course Compose companion and authenticated root dialog deployed. HTTPS save/read/clear and readiness verified. Ten local destination tests passed. | Hosted model remains offline. Live copies await a configured receiving URL and accepted replay traffic. |
+| Review release | Prepared | Added exact artifact verifier to CI, model study, Slack check URL parameter and exact MLflow artifact check for Airflow. | Instructor freeze, read access, individualized exercise and live replay details remain unconfirmed. |
