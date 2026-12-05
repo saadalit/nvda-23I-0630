@@ -1,41 +1,64 @@
 {
-  "observed_at_unix": 1796452671,
+  "observed_at_unix": 1796454465,
   "prometheus_target": "up",
   "grafana_dashboard": "nvda-market",
   "grafana_panels": [
     {
       "title": "Accepted decisions",
-      "matched_series": 2
+      "type": "stat",
+      "data_frames": 2,
+      "finite_samples": 2
     },
     {
       "title": "Rejected snapshots",
-      "matched_series": 1
-    },
-    {
-      "title": "Drift detected",
-      "matched_series": 1
-    },
-    {
-      "title": "P95 processing latency",
-      "matched_series": 1
+      "type": "stat",
+      "data_frames": 1,
+      "finite_samples": 1
     },
     {
       "title": "Failed submission attempts",
-      "matched_series": 1
-    },
-    {
-      "title": "Model lifecycle outcomes",
-      "matched_series": 3
+      "type": "stat",
+      "data_frames": 1,
+      "finite_samples": 1
     },
     {
       "title": "Matured predictions",
-      "matched_series": 1
+      "type": "stat",
+      "data_frames": 1,
+      "finite_samples": 1
+    },
+    {
+      "title": "Drift assessment",
+      "type": "state-timeline",
+      "data_frames": 1,
+      "finite_samples": 5
+    },
+    {
+      "title": "Latest drift check",
+      "type": "stat",
+      "data_frames": 1,
+      "finite_samples": 1
+    },
+    {
+      "title": "Prediction processing latency",
+      "type": "timeseries",
+      "data_frames": 2,
+      "finite_samples": 120
     },
     {
       "title": "Matured Brier loss",
-      "matched_series": 1
+      "type": "timeseries",
+      "data_frames": 1,
+      "finite_samples": 242
+    },
+    {
+      "title": "Retraining outcomes",
+      "type": "bargauge",
+      "data_frames": 3,
+      "finite_samples": 3
     }
   ],
+  "latest_drift_assessment": "unassessed",
   "accepted_decisions": {
     "PREDICTED": 1,
     "ABSTAINED": 1

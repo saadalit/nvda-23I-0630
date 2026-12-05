@@ -30,6 +30,8 @@ The final two commands are the test and train entry points. An empty evidence vo
 
 Grafana uses user `admin` and the private value of `GRAFANA_PASSWORD` when provided. The loopback ports differ from the [earlier preparation stack](PREPARATION.md). The `docker-compose.yml` file is retained for that stack and is used only via `-f docker-compose.yml`.
 
+The dashboard uses stat cards for session totals, a state timeline and latest-state card for drift, time series for latency and matured Brier loss, and a bar gauge for retraining outcomes. The drift panels distinguish clear, flagged and unassessed checks. The latency panel uses a 30-minute rolling window and hides P95 when there are fewer than approximately five observations. Run `python3 scripts/verify-monitoring.py --require-replay` after the local mock to exercise the provisioned Grafana panel queries against the running services.
+
 ## Replay and operational checks
 
 Set the keys in `.env.example` in your private `.env`. `ROLL_NO` is a string. For replay use `DATA_MODE=replay`, the instructor's HTTPS `MARKET_API_URL` base URL, `MARKET_API_TOKEN`, and `SESSION_ID`. Set `EVIDENCE_DEADLINE_UTC` if the instructor announces the cutoff separately from the session response. Server polling takes precedence over `POLL_SECONDS`. The same Compose startup command launches the authenticated listener automatically. Configure the approved `SLACK_WEBHOOK_URL` to enable Slack.

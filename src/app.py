@@ -19,6 +19,7 @@ from src.replay import Config, Listener
 from src.store import Store
 
 LOG = logging.getLogger(__name__)
+DRIFT_ASSESSMENT = {"CLEAR": 0, "DETECTED": 1, "UNASSESSABLE": 2}
 
 
 class Metrics:
@@ -28,8 +29,16 @@ class Metrics:
     def collect(self):
         with self.store.connect() as db:
             accepted = Counter(payload["status"] for payload in self.store.accepted_predictions())
-            checks = Counter((record["action"], record["outcome"]) for row in db.execute("SELECT value FROM trace")
-                             if ((record := json.loads(row[0]))["roll_no"], record["session_id"]) == self.store.identity)
+            checks = Counter()
+            assessment = DRIFT_ASSESSMENT["UNASSESSABLE"]
+            for row in db.execute("SELECT value FROM trace ORDER BY seq"):
+                record = json.loads(row[0])
+                if (record["roll_no"], record["session_id"]) != self.store.identity:
+                    continue
+                action, outcome = record["action"], record["outcome"]
+                checks[action, outcome] += 1
+                if action == "DRIFT_CHECK":
+                    assessment = DRIFT_ASSESSMENT.get(outcome, DRIFT_ASSESSMENT["UNASSESSABLE"])
             failures = sum(1 for row in db.execute("SELECT payload FROM attempts WHERE kind='prediction' AND error IS NOT NULL")
                            if ((payload := json.loads(row[0]))["roll_no"], payload["session_id"]) == self.store.identity)
             latencies = [row[0] for row in db.execute(
@@ -42,6 +51,8 @@ class Metrics:
         yield CounterMetricFamily("nvda_data_validation_failures", "Rejected snapshots", value=checks["VALIDATE", "INVALID"])
         yield GaugeMetricFamily("nvda_drift_detected", "Last assessed event drift status",
                                 value=int(self.store.get("drift_detected", False)))
+        yield GaugeMetricFamily("nvda_drift_assessment", "Latest drift assessment: 0 clear, 1 flagged, 2 unassessed",
+                                value=assessment)
         retrains = CounterMetricFamily("nvda_model_retrains", "Retraining outcomes", labels=["outcome"])
         for label, key in (("promoted", ("PROMOTE", "SERVING")), ("rejected", ("REJECT", "REJECTED")),
                            ("failed", ("TRAIN", "FAILED"))):

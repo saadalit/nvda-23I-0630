@@ -1,23 +1,25 @@
 {
   "uid": "nvda-market",
   "title": "NVDA Replay Operations",
+  "description": "Replay decisions, drift assessments, latency and scored model outcomes.",
   "schemaVersion": 41,
-  "version": 1,
-  "refresh": "5s",
+  "version": 2,
+  "refresh": "10s",
   "time": {
-    "from": "now-30m",
+    "from": "now-2h",
     "to": "now"
   },
   "panels": [
     {
       "id": 1,
       "title": "Accepted decisions",
-      "type": "timeseries",
+      "type": "stat",
+      "description": "Session totals by accepted result. PREDICTED and ABSTAINED are both valid accepted decisions.",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 12,
-        "h": 7
+        "w": 7,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -27,22 +29,79 @@
         {
           "refId": "A",
           "expr": "sum by (status) (nvda_predictions_total)",
+          "legendFormat": "{{status}}",
+          "instant": true,
+          "range": false,
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           }
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "noValue": "No samples"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PREDICTED"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ABSTAINED"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center"
+      }
     },
     {
       "id": 2,
       "title": "Rejected snapshots",
-      "type": "timeseries",
+      "type": "stat",
+      "description": "Session total for input snapshots rejected by validation.",
       "gridPos": {
-        "x": 12,
+        "x": 7,
         "y": 0,
-        "w": 12,
-        "h": 7
+        "w": 5,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -52,72 +111,64 @@
         {
           "refId": "A",
           "expr": "nvda_data_validation_failures_total",
+          "instant": true,
+          "range": false,
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           }
         }
-      ]
-    },
-    {
-      "id": 3,
-      "title": "Drift detected",
-      "type": "timeseries",
-      "gridPos": {
-        "x": 0,
-        "y": 7,
-        "w": 12,
-        "h": 7
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "nvda_drift_detected",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "noValue": "No samples",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "gray",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
           }
-        }
-      ]
-    },
-    {
-      "id": 4,
-      "title": "P95 processing latency",
-      "type": "timeseries",
-      "gridPos": {
-        "x": 12,
-        "y": 7,
-        "w": 12,
-        "h": 7
+        },
+        "overrides": []
       },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(nvda_prediction_latency_seconds_bucket[5m])))",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        }
-      ]
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center"
+      }
     },
     {
       "id": 5,
       "title": "Failed submission attempts",
-      "type": "timeseries",
+      "type": "stat",
+      "description": "Session total of failed prediction requests, including attempts later retried.",
       "gridPos": {
-        "x": 0,
-        "y": 14,
-        "w": 12,
-        "h": 7
+        "x": 12,
+        "y": 0,
+        "w": 5,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -127,47 +178,64 @@
         {
           "refId": "A",
           "expr": "nvda_submission_failures_total",
+          "instant": true,
+          "range": false,
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           }
         }
-      ]
-    },
-    {
-      "id": 6,
-      "title": "Model lifecycle outcomes",
-      "type": "timeseries",
-      "gridPos": {
-        "x": 12,
-        "y": 14,
-        "w": 12,
-        "h": 7
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (outcome) (nvda_model_retrains_total)",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "noValue": "No samples",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "gray",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
           }
-        }
-      ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center"
+      }
     },
     {
       "id": 7,
       "title": "Matured predictions",
-      "type": "timeseries",
+      "type": "stat",
+      "description": "Number of accepted forecasts with valid target-session outcomes. This is the sample size behind Brier loss.",
       "gridPos": {
-        "x": 0,
-        "y": 21,
-        "w": 12,
-        "h": 7
+        "x": 17,
+        "y": 0,
+        "w": 7,
+        "h": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -177,22 +245,241 @@
         {
           "refId": "A",
           "expr": "nvda_matured_predictions",
+          "instant": true,
+          "range": false,
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           }
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "noValue": "No samples"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Drift assessment",
+      "type": "state-timeline",
+      "description": "Drift assessment history in this replay. Unassessed includes invalid input or insufficient evidence.",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 18,
+        "h": 5
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "nvda_drift_assessment",
+          "legendFormat": "NVDA",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Clear",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Flagged",
+                  "color": "red",
+                  "index": 1
+                },
+                "2": {
+                  "text": "Unassessed",
+                  "color": "gray",
+                  "index": 2
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              },
+              {
+                "color": "gray",
+                "value": 2
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "rowHeight": 0.8,
+        "showValue": "auto",
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "Latest drift check",
+      "type": "stat",
+      "description": "Current assessment, including when there is not enough history to draw a meaningful timeline.",
+      "gridPos": {"x": 18, "y": 4, "w": 6, "h": 5},
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "nvda_drift_assessment",
+          "instant": true,
+          "range": false,
+          "datasource": {"type": "prometheus", "uid": "prometheus"}
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "thresholds"},
+          "noValue": "No samples",
+          "mappings": [{
+            "type": "value",
+            "options": {
+              "0": {"text": "Clear", "color": "green", "index": 0},
+              "1": {"text": "Flagged", "color": "red", "index": 1},
+              "2": {"text": "Unassessed", "color": "gray", "index": 2}
+            }
+          }],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}, {"color": "gray", "value": 2}]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "orientation": "horizontal",
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Prediction processing latency",
+      "type": "timeseries",
+      "description": "Rolling 30-minute mean and P95 in seconds. P95 requires approximately five observations. Idle windows are left empty.",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum(rate(nvda_prediction_latency_seconds_sum[30m])) / sum(rate(nvda_prediction_latency_seconds_count[30m]))) and on() (sum(rate(nvda_prediction_latency_seconds_count[30m])) > 0)",
+          "legendFormat": "Mean (30m)",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(nvda_prediction_latency_seconds_bucket[30m]))) and on() (sum(increase(nvda_prediction_latency_seconds_count[30m])) >= 5)",
+          "legendFormat": "P95 (30m, 5+ samples)",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "showPoints": "auto",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
     },
     {
       "id": 8,
       "title": "Matured Brier loss",
       "type": "timeseries",
+      "description": "Cumulative Brier loss on matured predictions in the current replay. Lower is better. Use the matured predictions card to judge sample size.",
       "gridPos": {
         "x": 12,
-        "y": 21,
+        "y": 9,
         "w": 12,
-        "h": 7
+        "h": 9
       },
       "datasource": {
         "type": "prometheus",
@@ -202,12 +489,136 @@
         {
           "refId": "A",
           "expr": "nvda_matured_brier",
+          "legendFormat": "Brier loss",
+          "instant": false,
+          "range": true,
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           }
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1,
+          "decimals": 3,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Retraining outcomes",
+      "type": "bargauge",
+      "description": "Session totals for promoted, rejected and failed candidates.",
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (outcome) (nvda_model_retrains_total)",
+          "legendFormat": "{{outcome}}",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "promoted"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "rejected"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
     }
   ]
 }
