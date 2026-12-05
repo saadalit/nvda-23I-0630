@@ -75,3 +75,44 @@ def test_real_candidate_lifecycle(tmp_path, monkeypatch):
         trace = [json.loads(line) for line in (root / "agent_events.jsonl").read_text().splitlines()]
         assert any(row["action"] == "QUALITY_CHECK" and row["outcome"] == ("PASS" if shift else "FAIL") for row in trace)
         assert sum(row["action"] == "PROMOTE" for row in trace) == int(shift)
+
+
+@pytest.mark.parametrize("after_commit", [False, True])
+def test_drift_trigger_is_durable_with_its_job(tmp_path, monkeypatch, after_commit):
+    store = Store(tmp_path, "001", "demo")
+    policy = Policy(store, None, "")
+    bars = synthetic_history(False, shock=True)
+    frame = features(bars)
+    manifest = {"drift_reference": {"return1": [0.] * 100}}
+
+    def interrupt(*args, **kwargs):
+        raise SystemExit("interrupted process")
+
+    with monkeypatch.context() as patch:
+        if after_commit:
+            patch.setattr(store, "export", interrupt)
+        else:
+            original = Store.event.__get__(store)
+
+            def interrupt_request(event_id, action, *args, **kwargs):
+                if action == "RETRAIN_REQUESTED":
+                    interrupt()
+                return original(event_id, action, *args, **kwargs)
+
+            patch.setattr(store, "event", interrupt_request)
+        with pytest.raises(SystemExit):
+            policy.observe("evt", bars, frame, manifest)
+
+    store = Store(tmp_path, "001", "demo")
+    before = store.pending("evidence")
+    assert len(before) == (2 if after_commit else 0)
+    Policy(store, None, "").observe("evt", bars, frame, manifest)
+    jobs = store.get("training_jobs")
+    assert len(jobs) == 1
+    payloads = [json.loads(row["payload"]) for row in store.pending("evidence")]
+    actionable = [p for p in payloads if p["action"] == "DRIFT_CHECK" and p["details"]["actionable"]]
+    requests = [p for p in payloads if p["action"] == "RETRAIN_REQUESTED"]
+    assert len(actionable) == len(requests) == 1
+    assert actionable[0]["evidence_id"] == requests[0]["details"]["trigger_evidence_id"] == jobs[0]["trigger_evidence_id"]
+    if after_commit:
+        assert before[0]["payload"] == store.item("evidence", before[0]["id"])["payload"]

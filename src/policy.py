@@ -57,25 +57,29 @@ class Policy:
         degradation = bool(performance and (abs(performance["mean_error"]) >= BIAS or
                            (baseline is not None and performance["brier"] >= baseline + BRIER_DEGRADATION)))
         detected = distribution_shift or degradation
-        with self.lock:
-            flags = self.store.get("drift_episode", {})
-            # Distribution and matured performance episodes may begin independently.
-            new = (distribution_shift and not flags.get("distribution")) or (degradation and not flags.get("performance"))
+        with self.lock, self.store.transaction() as db:
+            flags = self.store.get("drift_episode", {}, db=db)
+            distribution = distribution_shift if shifts else flags.get("distribution", False)
+            performance_flag = degradation if performance else flags.get("performance", False)
+            jobs = self.store.get("training_jobs", [], db=db)
+            new = ((distribution_shift and not flags.get("distribution")) or
+                   (degradation and not flags.get("performance")))
+            actionable = new and not any(job["event_id"] == event_id for job in jobs)
             outcome = "DETECTED" if detected else ("CLEAR" if shifts or performance else "UNASSESSABLE")
-            trigger = self.trace(event_id, "DRIFT_CHECK", outcome, version, actionable=new, shifts=shifts,
-                                 window=RECENT, statistic_threshold=SHIFT, p_threshold=SHIFT_P,
-                                 matured_n=len(errors), matured_min=PERFORMANCE_MIN, matured_window=PERFORMANCE_WINDOW,
-                                 performance=performance, bias_threshold=BIAS, brier_delta=BRIER_DEGRADATION,
-                                 reference_brier=baseline)
-            jobs = self.store.get("training_jobs", [])
-            if new and not any(job["event_id"] == event_id for job in jobs):
-                job = {"event_id": event_id, "trigger_evidence_id": trigger, "state": "PENDING"}
-                jobs.append(job)
-                self.trace(event_id, "RETRAIN_REQUESTED", "QUEUED", version, trigger_evidence_id=trigger,
-                           data_version=canonical_hash(bars), label_cutoff=bars[-1]["date"])
-            self.store.put("training_jobs", jobs)
-            self.store.put("drift_episode", {"distribution": distribution_shift if shifts else flags.get("distribution", False),
-                                             "performance": degradation if performance else flags.get("performance", False)})
+            details = dict(actionable=actionable, shifts=shifts, window=RECENT, statistic_threshold=SHIFT,
+                           p_threshold=SHIFT_P, matured_n=len(errors), matured_min=PERFORMANCE_MIN,
+                           matured_window=PERFORMANCE_WINDOW, performance=performance, bias_threshold=BIAS,
+                           brier_delta=BRIER_DEGRADATION, reference_brier=baseline)
+            self.store.put("last_action", "DRIFT_CHECK", db=db)
+            trigger = self.store.event(event_id, "DRIFT_CHECK", outcome, version, details, db=db)
+            if actionable:
+                jobs.append({"event_id": event_id, "trigger_evidence_id": trigger, "state": "PENDING"})
+                self.store.event(event_id, "RETRAIN_REQUESTED", "QUEUED", version,
+                                 {"trigger_evidence_id": trigger, "data_version": canonical_hash(bars),
+                                  "label_cutoff": bars[-1]["date"]}, db=db)
+                self.store.put("last_action", "RETRAIN_REQUESTED", db=db)
+                self.store.put("training_jobs", jobs, db=db)
+            self.store.put("drift_episode", {"distribution": distribution, "performance": performance_flag}, db=db)
         return detected
 
     def run(self, stop):
@@ -90,11 +94,7 @@ class Policy:
         with self.lock:
             jobs = self.store.get("training_jobs", [])
             job = next((row for row in jobs if row["state"] == "PROMOTING"), None)
-            if job is None:
-                job = next((row for row in jobs if row["state"] in ("PENDING", "BLOCKED")), None)
-        if job is None:
-            return
-        if job["state"] == "PROMOTING":
+        if job is not None:
             self.finish_promotion(job)
             return
         bars = self.store.get("history", [])
@@ -103,7 +103,9 @@ class Policy:
             return
         version = incumbent["model_version"]
         head = (bars[-1]["date"], canonical_hash(bars), version)
-        if job.get("examined") == list(head):
+        job = next((row for row in jobs if row["state"] in ("PENDING", "BLOCKED")
+                    and row.get("examined") != list(head)), None)
+        if job is None:
             return
         expected = {"trigger_evidence_id": job["trigger_evidence_id"], "data_version": head[1], "label_cutoff": head[0]}
         event = job["event_id"]

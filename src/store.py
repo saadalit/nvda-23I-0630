@@ -48,14 +48,25 @@ class Store:
         finally:
             db.close()
 
-    def get(self, key, default=None):
+    @contextmanager
+    def transaction(self):
         with self.connect() as db:
-            row = db.execute("SELECT value FROM state WHERE roll=? AND session=? AND key=?", (*self.identity, key)).fetchone()
+            db.execute("BEGIN IMMEDIATE")
+            yield db
+        self.export()
+
+    def get(self, key, default=None, *, db=None):
+        if db is None:
+            with self.connect() as db:
+                return self.get(key, default, db=db)
+        row = db.execute("SELECT value FROM state WHERE roll=? AND session=? AND key=?", (*self.identity, key)).fetchone()
         return json.loads(row[0]) if row else default
 
-    def put(self, key, value):
-        with self.connect() as db:
-            db.execute("INSERT OR REPLACE INTO state VALUES (?,?,?,?)", (*self.identity, key, compact(value)))
+    def put(self, key, value, *, db=None):
+        if db is None:
+            with self.connect() as db:
+                return self.put(key, value, db=db)
+        db.execute("INSERT OR REPLACE INTO state VALUES (?,?,?,?)", (*self.identity, key, compact(value)))
 
     def snapshot(self, raw):
         sha = digest(raw)
@@ -64,7 +75,10 @@ class Store:
             atomic_write(path, raw)
         return f"snapshots/{sha}.json"
 
-    def event(self, event_id, action, outcome, model_version=None, details=None):
+    def event(self, event_id, action, outcome, model_version=None, details=None, *, db=None):
+        if db is None:
+            with self.transaction() as db:
+                return self.event(event_id, action, outcome, model_version, details, db=db)
         roll, session = self.identity
         record = {"timestamp_utc": utc_now(), "roll_no": roll, "session_id": session, "event_id": event_id,
                   "action": action, "outcome": outcome, "model_version": model_version, "details": details or {}}
@@ -73,12 +87,10 @@ class Store:
         payload = compact(envelope)
         if len(payload.encode()) > 65536:
             raise ValueError("operational evidence exceeds 64 KiB")
-        with self.connect() as db:
-            db.execute("INSERT INTO trace(value) VALUES (?)", (compact(record),))
-            if session:
-                db.execute("INSERT INTO outbound(kind,roll,session,id,payload) VALUES ('evidence',?,?,?,?)",
-                           (*self.identity, evidence_id, payload))
-        self.export()
+        db.execute("INSERT INTO trace(value) VALUES (?)", (compact(record),))
+        if session:
+            db.execute("INSERT INTO outbound(kind,roll,session,id,payload) VALUES ('evidence',?,?,?,?)",
+                       (*self.identity, evidence_id, payload))
         return evidence_id
 
     def prediction(self, payload, deadline):
