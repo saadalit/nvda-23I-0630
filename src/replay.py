@@ -164,6 +164,12 @@ class Listener:
             self.store.put("evidence_cutoff", self.evidence_cutoff)
         self.store.put("state", phase)
         if phase in ("OPEN", "CLOSED"):
+            try:
+                if session_date(event["next_session"]) <= session_date(event["as_of"]):
+                    raise InvalidData("target must follow as_of")
+            except InvalidData as error:
+                self.trace(event["event_id"], "ERROR", "INVALID_EVENT_METADATA", error=str(error))
+                return
             self.store.put("last_event_id", event["event_id"])
         if phase == "WAITING":
             return
@@ -262,8 +268,6 @@ class Listener:
         if self.now() >= deadline:
             return
         event_id = event["event_id"]
-        if session_date(event["next_session"]) <= session_date(event["as_of"]):
-            raise ValueError("invalid target session")
         result, reference = self.fetch(event)
         if result is None:
             return

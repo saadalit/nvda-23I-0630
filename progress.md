@@ -25,3 +25,4 @@
 | Grading artifact | Packaged | Original MLflow run and serialized artifact match the submission SHA-256. Added a private DVC pointer and fixed inference verifier. | Course EC2 still serves its separate inspection artifact. |
 | Atomic drift triggers | Verified | SQLite crash injection before and after commit preserved exactly one linked job and evidence ID. Lifecycle tests including interrupted promotion passed (4 tests). | task/21-atomic-drift-jobs |
 | FINISHED receipt recovery | Verified | 14 replay tests passed, including lost ACK, 429/503 across restart, permanent rejection and cutoff. | task/22-finished-receipt-recovery |
+| Exchange calendar | Verified | Data, replay and model suite passed 28 tests. Rejects holiday snapshots, re-polls invalid event metadata and accepts actual early-close sessions. | task/23-exchange-session-validation |

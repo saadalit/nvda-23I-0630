@@ -194,3 +194,20 @@ def test_finished_recovery_persists_retry_and_receipt(tmp_path, status):
         attempts = [json.loads(line) for line in (tmp_path / "predictions.jsonl").read_text().splitlines()]
         assert [a["http_status"] for a in attempts] == [None, status, 200]
         assert attempts[-1]["receipt"] == mock.receipt
+
+
+def test_holiday_metadata_repolls_and_malformed_bar_is_archived(tmp_path):
+    mock = Replay()
+    mock.event.update(as_of="2017-12-22", next_session="2017-12-25")
+    app = listener(tmp_path, mock)
+    app.step()
+    assert not mock.posted
+    assert b"INVALID_EVENT_METADATA" in (tmp_path / "agent_events.jsonl").read_bytes()
+    mock.event.update(as_of="2017-12-26", next_session="2017-12-27")
+    mock.bars = [bar("2017-12-22"), bar("2017-12-25"), bar("2017-12-26")]
+    mock.lose_response = False
+    app.step()
+    payload = app.store.latest()
+    assert payload["reason_code"] == "INVALID_DATA" and payload["data_sha256"]
+    assert payload["target_date"] == "2017-12-27"
+    assert list((tmp_path / "snapshots").glob("*.json"))

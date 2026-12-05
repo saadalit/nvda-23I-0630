@@ -5,10 +5,8 @@ import io
 import json
 import os
 import tempfile
-from datetime import date, timedelta
 from pathlib import Path
 
-import exchange_calendars as calendars
 import joblib
 import mlflow
 import numpy as np
@@ -20,7 +18,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 
-from src.data import canonical_hash, compact, digest, read_csv
+from src.data import calendar_for, canonical_hash, compact, digest, read_csv
 
 FEATURES = ("return1", "return5", "range", "volatility", "relative_volume")
 FAMILIES = ("logistic", "tree")
@@ -30,8 +28,7 @@ SEED = 630
 def features(bars):
     frame = pd.DataFrame(bars)
     first, last = frame.date.iloc[0], frame.date.iloc[-1]
-    calendar = calendars.get_calendar("XNYS", start=date.fromisoformat(first) - timedelta(days=14),
-                                      end=date.fromisoformat(last) + timedelta(days=14))
+    calendar = calendar_for(first, last)
     sessions = calendar.sessions_in_range(first, last).strftime("%Y-%m-%d")
     frame = frame.set_index("date").reindex(sessions)
     close = frame.close
