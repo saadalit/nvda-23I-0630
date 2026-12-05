@@ -1,0 +1,7 @@
+**
+!requirements-app.lock
+!src/
+!src/**
+!tests/
+!tests/**
+**/__pycache__/

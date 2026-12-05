@@ -1,0 +1,16 @@
+groups:
+  - name: nvda
+    rules:
+      - alert: NVDADataQuality
+        expr: increase(nvda_data_validation_failures_total[45s]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "NVDA rejected a data snapshot. Inspect agent events for details."
+      - alert: NVDADrift
+        expr: nvda_drift_detected == 1
+        for: 10s
+        labels:
+          severity: warning
+        annotations:
+          summary: "NVDA detected input drift or deteriorating outcomes."

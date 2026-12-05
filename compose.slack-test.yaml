@@ -1,0 +1,4 @@
+services:
+  prometheus:
+    volumes:
+      - ./monitoring/nvda/rules.slack-test.yml:/etc/prometheus/rules.yml:ro

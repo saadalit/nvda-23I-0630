@@ -192,9 +192,24 @@ def main():
     evidence = Path(args.evidence)
     evidence.mkdir(parents=True, exist_ok=True)
     tracking = os.getenv("MLFLOW_TRACKING_URI", f"sqlite:///{(evidence / 'mlflow.db').resolve()}")
-    pointer = Path(args.dataset + ".dvc")
-    revision = args.revision or (f"dvc:{digest(pointer.read_bytes())}" if pointer.is_file() else "external-local")
-    manifest = train_initial(Registry(evidence), read_csv(args.dataset), tracking, revision)
+    registry = Registry(evidence)
+    if os.getenv("DATA_MODE") == "replay":
+        from src.replay import Config
+        from src.store import Store
+
+        config = Config.load()
+        bars = Store(evidence, config.roll_no, config.session).get("history")
+        if not bars:
+            parser.error("no validated replay history has been observed")
+        frame = features(bars)
+        family, validation = evaluate(frame)
+        train = labeled(frame)
+        manifest = registry.register(fit(family, train), family, train, validation, bars, tracking,
+                                     f"replay:{canonical_hash(bars)}")
+    else:
+        pointer = Path(args.dataset + ".dvc")
+        revision = args.revision or (f"dvc:{digest(pointer.read_bytes())}" if pointer.is_file() else "external-local")
+        manifest = train_initial(registry, read_csv(args.dataset), tracking, revision)
     print(compact({key: value for key, value in manifest.items() if key != "drift_reference"}))
 
 

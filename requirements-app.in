@@ -1,0 +1,13 @@
+exchange-calendars
+fastapi
+httpx
+joblib
+mlflow
+numpy
+pandas
+prometheus-client
+pytest
+scikit-learn
+scipy
+threadpoolctl
+uvicorn

@@ -1,0 +1,93 @@
+name: nvda-market
+x-application: &application
+  image: ${NVDA_IMAGE:-nvda-market:local}
+  build:
+    context: .
+    args:
+      CODE_REVISION: ${CODE_REVISION:-working-tree}
+services:
+  app:
+    <<: *application
+    restart: unless-stopped
+    environment:
+      ROLL_NO: ${ROLL_NO:-23I-0630}
+      DATA_MODE: ${DATA_MODE:-offline}
+      DATASET_PATH: ${DATASET_PATH:-/data/nvda.csv}
+      MARKET_API_URL: ${MARKET_API_URL:-}
+      MARKET_API_TOKEN: ${MARKET_API_TOKEN:-}
+      SESSION_ID: ${SESSION_ID:-}
+      POLL_SECONDS: ${POLL_SECONDS:-5}
+      BARS_LIMIT: ${BARS_LIMIT:-750}
+      EVIDENCE_PATH: ${EVIDENCE_PATH:-/evidence}
+      EVIDENCE_DEADLINE_UTC: ${EVIDENCE_DEADLINE_UTC:-}
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - ./data:/data:ro
+      - evidence:${EVIDENCE_PATH:-/evidence}
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 30s
+  mlflow:
+    <<: *application
+    restart: unless-stopped
+    command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000", "--workers", "1", "--allowed-hosts", "mlflow:5000,127.0.0.1:15000,localhost:15000,localhost:5000", "--backend-store-uri", "sqlite:////mlflow/mlflow.db", "--artifacts-destination", "/mlflow/artifacts"]
+    ports: ["127.0.0.1:15000:5000"]
+    volumes: ["tracking:/mlflow"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    ports: ["127.0.0.1:19090:9090"]
+    volumes:
+      - ./monitoring/nvda/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/nvda/rules.yml:/etc/prometheus/rules.yml:ro
+      - nvda-prometheus:/prometheus
+  grafana:
+    image: grafana/grafana:12.3.0
+    restart: unless-stopped
+    ports: ["127.0.0.1:13000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - nvda-grafana:/var/lib/grafana
+      - ./monitoring/nvda/dashboard.json:/var/lib/grafana/dashboards/nvda.json:ro
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    restart: unless-stopped
+    ports: ["127.0.0.1:19093:9093"]
+    environment:
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        umask 077
+        config=/etc/alertmanager/local.yml
+        if [ -n "$$SLACK_WEBHOOK_URL" ]; then
+          printf '%s' "$$SLACK_WEBHOOK_URL" > /tmp/nvda-slack-webhook
+          unset SLACK_WEBHOOK_URL
+          config=/etc/alertmanager/slack.yml
+        fi
+        exec /bin/alertmanager --config.file="$$config" --storage.path=/alertmanager --cluster.listen-address=
+    volumes:
+      - ./monitoring/nvda/alertmanager.yml:/etc/alertmanager/local.yml:ro
+      - ./monitoring/nvda/alertmanager.slack.yml:/etc/alertmanager/slack.yml:ro
+      - nvda-alertmanager:/alertmanager
+volumes:
+  evidence:
+  tracking:
+  nvda-prometheus:
+  nvda-grafana:
+  nvda-alertmanager:

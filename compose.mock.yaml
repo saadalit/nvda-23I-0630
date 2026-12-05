@@ -1,0 +1,16 @@
+services:
+  app:
+    environment:
+      DATA_MODE: replay
+      MARKET_API_URL: http://mock:8081
+      MARKET_API_TOKEN: local-fixture
+      SESSION_ID: local-fixture
+      POLL_SECONDS: "1"
+    depends_on:
+      mock:
+        condition: service_started
+  mock:
+    image: ${NVDA_IMAGE:-nvda-market:local}
+    command: ["python", "-m", "uvicorn", "tests.mock_server:app", "--host", "0.0.0.0", "--port", "8081"]
+    ports: ["127.0.0.1:18081:8081"]
+    volumes: ["./data:/data:ro"]

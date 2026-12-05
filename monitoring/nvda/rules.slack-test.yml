@@ -1,0 +1,9 @@
+groups:
+  - name: nvda-delivery-test
+    rules:
+      - alert: NVDASlackDeliveryTest
+        expr: increase(nvda_data_validation_failures_total[45s]) > 0
+        labels:
+          severity: info
+        annotations:
+          summary: "TEST ONLY: NVDA local fixture connectivity check. No real incident."
